@@ -5,20 +5,18 @@ package dns
 
 import (
 	"context"
-	"errors"
 	"log/slog"
-	"sync"
 	"time"
 
 	"github.com/AndreySenov/rioni/internal/cfg"
 	"github.com/AndreySenov/rioni/internal/logx"
 	"github.com/AndreySenov/rioni/internal/relay"
 	"github.com/miekg/dns"
+	"golang.org/x/sync/errgroup"
 )
 
 type Server interface {
-	Start(ctx context.Context) error
-	Shutdown(ctx context.Context) error
+	Run(ctx context.Context) error
 }
 
 type server struct {
@@ -27,99 +25,75 @@ type server struct {
 	writeTimeout time.Duration
 	udp          *dns.Server
 	tcp          *dns.Server
-	waitGroup    sync.WaitGroup
-	shutdownOnce sync.Once
 }
 
 const (
-	componentName = "dns-server"
+	componentName   = "dns-server"
+	shutdownTimeout = 10 * time.Second
 )
 
 func NewServer(baseLogger *slog.Logger, config cfg.Dns, relay relay.Relay) Server {
-	server := &server{
+	srv := &server{
 		logger:       baseLogger.With(logx.ComponentKey, componentName),
 		relay:        relay,
 		writeTimeout: config.WriteTimeout(),
-		waitGroup:    sync.WaitGroup{},
-		shutdownOnce: sync.Once{},
 	}
 
-	server.udp = &dns.Server{
+	srv.udp = &dns.Server{
 		Net:          "udp",
 		Addr:         config.Address(),
 		ReadTimeout:  config.ReadTimeout(),
 		WriteTimeout: config.WriteTimeout(),
-		Handler:      dns.HandlerFunc(server.handle),
+		Handler:      dns.HandlerFunc(srv.handle),
 	}
 
-	server.tcp = &dns.Server{
+	srv.tcp = &dns.Server{
 		Net:          "tcp",
 		Addr:         config.Address(),
 		ReadTimeout:  config.ReadTimeout(),
 		WriteTimeout: config.WriteTimeout(),
-		Handler:      dns.HandlerFunc(server.handle),
+		Handler:      dns.HandlerFunc(srv.handle),
 	}
 
-	return server
+	return srv
 }
 
-func (s *server) Start(ctx context.Context) error {
-	if s == nil || s.udp == nil || s.tcp == nil {
-		return errors.New("dns server is not initialized")
-	}
+func (s *server) Run(ctx context.Context) error {
+	g, gctx := errgroup.WithContext(ctx)
+	g.Go(func() error { return serve(gctx, s.udp) })
+	g.Go(func() error { return serve(gctx, s.tcp) })
+	return g.Wait()
+}
 
-	udpErr := make(chan error, 1)
-	tcpErr := make(chan error, 1)
-	s.waitGroup.Add(2)
+func serve(ctx context.Context, srv *dns.Server) error {
+	started := make(chan struct{})
+	srv.NotifyStartedFunc = func() { close(started) }
 
+	serveErr := make(chan error, 1)
 	go func() {
-		defer s.waitGroup.Done()
-		udpErr <- s.udp.ListenAndServe()
-	}()
-
-	go func() {
-		defer s.waitGroup.Done()
-		tcpErr <- s.tcp.ListenAndServe()
+		serveErr <- srv.ListenAndServe()
 	}()
 
 	select {
-	case err := <-udpErr:
-		_ = s.Shutdown(ctx)
+	case err := <-serveErr:
 		return err
-	case err := <-tcpErr:
-		_ = s.Shutdown(ctx)
+	case <-started:
+	}
+
+	select {
+	case err := <-serveErr:
 		return err
 	case <-ctx.Done():
-		_ = s.Shutdown(context.Background())
-		return ctx.Err()
-	}
-}
-
-func (s *server) Shutdown(ctx context.Context) error {
-	if s == nil || s.udp == nil || s.tcp == nil {
-		return errors.New("dns server is not initialized")
 	}
 
-	var err error
+	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
+	defer cancel()
 
-	s.shutdownOnce.Do(func() {
-		done := make(chan struct{})
+	if err := srv.ShutdownContext(shutdownCtx); err != nil {
+		return err
+	}
 
-		go func() {
-			_ = s.udp.ShutdownContext(ctx)
-			_ = s.tcp.ShutdownContext(ctx)
-			s.waitGroup.Wait()
-			close(done)
-		}()
-
-		select {
-		case <-ctx.Done():
-			err = ctx.Err()
-		case <-done:
-		}
-	})
-
-	return err
+	return <-serveErr
 }
 
 func (s *server) handle(w dns.ResponseWriter, r *dns.Msg) {

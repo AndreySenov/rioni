@@ -19,6 +19,7 @@ import (
 	"github.com/AndreySenov/rioni/internal/doh"
 	"github.com/AndreySenov/rioni/internal/logx"
 	"github.com/AndreySenov/rioni/internal/relay"
+	"golang.org/x/sync/errgroup"
 )
 
 func main() {
@@ -60,48 +61,55 @@ func main() {
 		os.Exit(1)
 	}
 
-	if err := cert.Check(serverConfig.Http.Tls); err != nil {
-		logger.Error("TLS certificate error, shutting down", "error", err)
+	if serverConfig.Http.IsEnabled() {
+		if err := cert.Check(serverConfig.Http.Tls); err != nil {
+			logger.Error("TLS certificate error, shutting down", "error", err)
+			os.Exit(1)
+		}
+	}
+
+	if err := run(logger, baseLogger, config.Rioni); err != nil {
+		logger.Error("server error, shutting down", "error", err)
 		os.Exit(1)
 	}
 
-	dnsRelay := relay.NewRelay(config.Rioni)
-	dohServer := doh.NewServer(baseLogger, serverConfig.Http, dnsRelay)
-	dnsServer := dns.NewServer(baseLogger, serverConfig.Dns, dnsRelay)
+	logger.Info("shutdown complete")
+}
 
+func run(logger, baseLogger *slog.Logger, config cfg.Rioni) error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	startupErr := make(chan error, 2)
+	// Deferred after stop, so it runs first and the final stop() does not log.
+	stopLog := context.AfterFunc(ctx, func() { logger.Info("shutdown requested") })
+	defer stopLog()
 
-	if serverConfig.Http.IsEnabled() {
-		go func() {
-			logger.Info("starting DNS-over-HTTPS server", "address", serverConfig.Http.Address())
-			if err := dohServer.Start(ctx); err != nil {
-				startupErr <- fmt.Errorf("DNS-over-HTTPS server error: %w", err)
+	dnsRelay := relay.NewRelay(config)
+	g, gctx := errgroup.WithContext(ctx)
+
+	if httpConfig := config.Server.Http; httpConfig.IsEnabled() {
+		dohServer := doh.NewServer(baseLogger, httpConfig, dnsRelay)
+		g.Go(func() error {
+			logger.Info("starting DNS-over-HTTPS server", "address", httpConfig.Address())
+			if err := dohServer.Run(gctx); err != nil {
+				return fmt.Errorf("DNS-over-HTTPS server: %w", err)
 			}
-		}()
+			return nil
+		})
 	}
 
-	if serverConfig.Dns.IsEnabled() {
-		go func() {
-			logger.Info("starting DNS server", "address", serverConfig.Dns.Address())
-			if err := dnsServer.Start(ctx); err != nil {
-				startupErr <- fmt.Errorf("DNS server error: %w", err)
+	if dnsConfig := config.Server.Dns; dnsConfig.IsEnabled() {
+		dnsServer := dns.NewServer(baseLogger, dnsConfig, dnsRelay)
+		g.Go(func() error {
+			logger.Info("starting DNS server", "address", dnsConfig.Address())
+			if err := dnsServer.Run(gctx); err != nil {
+				return fmt.Errorf("DNS server: %w", err)
 			}
-		}()
+			return nil
+		})
 	}
 
-	select {
-	case <-ctx.Done():
-		logger.Info("shutdown requested")
-	case err := <-startupErr:
-		logger.Error("server failed to start", "error", err)
-	}
-
-	_ = dohServer.Shutdown(ctx)
-	_ = dnsServer.Shutdown(ctx)
-	logger.Info("shutdown complete")
+	return g.Wait()
 }
 
 func readVersion() string {

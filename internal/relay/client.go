@@ -28,7 +28,7 @@ func NewClient(config cfg.Rioni) Client {
 	return &client{
 		readLimit: config.Relay.Client.ReadLimit(),
 		client: &http.Client{
-			Transport: NewTransport(config),
+			Transport: NewTransport(config.Relay.Client),
 			Timeout:   config.Relay.Client.Timeout(),
 		},
 	}

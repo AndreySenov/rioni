@@ -14,8 +14,8 @@ import (
 	"github.com/AndreySenov/rioni/internal/cfg"
 )
 
-func NewTransport(config cfg.Rioni) http.RoundTripper {
-	dnsServers := normalizeDnsServers(config.Relay.Client)
+func NewTransport(config cfg.Client) http.RoundTripper {
+	dnsServers := normalizeDnsServers(config)
 
 	resolver := &net.Resolver{
 		PreferGo: true,
@@ -43,7 +43,7 @@ func NewTransport(config cfg.Rioni) http.RoundTripper {
 					defer wg.Done()
 
 					d := net.Dialer{
-						Timeout: config.Relay.Client.Timeout(),
+						Timeout: config.Timeout(),
 					}
 
 					conn, err := d.DialContext(ctx, network, dnsServer)
@@ -94,13 +94,14 @@ func NewTransport(config cfg.Rioni) http.RoundTripper {
 
 	dialer := &net.Dialer{
 		Resolver: resolver,
-		Timeout:  config.Relay.Client.Timeout(),
+		Timeout:  config.Timeout(),
 	}
 
-	return &http.Transport{
-		DialContext:     dialer.DialContext,
-		IdleConnTimeout: config.Server.Http.IdleTimeout(),
-	}
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.Proxy = nil
+	transport.DialContext = dialer.DialContext
+
+	return transport
 }
 
 func normalizeDnsServers(config cfg.Client) []string {
