@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/AndreySenov/rioni/internal/cfg"
 	"github.com/miekg/dns"
@@ -19,6 +20,7 @@ type Relay interface {
 type relay struct {
 	client   Client
 	upstream []string
+	timeout  time.Duration
 }
 
 type queryResult struct {
@@ -31,6 +33,7 @@ func NewRelay(config cfg.Rioni) Relay {
 	return &relay{
 		client:   NewClient(config),
 		upstream: append([]string(nil), config.Relay.Upstream...),
+		timeout:  config.Relay.Client.Timeout(),
 	}
 }
 
@@ -51,10 +54,15 @@ func (r *relay) Exchange(ctx context.Context, query *dns.Msg) (*dns.Msg, error) 
 		return nil, errors.New("query is a response")
 	}
 
-	reqCtx, cancel := context.WithCancel(ctx)
+	var cancel context.CancelFunc
+	if r.timeout > 0 {
+		ctx, cancel = context.WithTimeout(ctx, r.timeout)
+	} else {
+		ctx, cancel = context.WithCancel(ctx)
+	}
 	defer cancel()
 
-	results, err := r.query(reqCtx, query)
+	results, err := r.query(ctx, query)
 	if err != nil {
 		return nil, fmt.Errorf("query failed: %w", err)
 	}

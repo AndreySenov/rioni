@@ -20,11 +20,10 @@ type Server interface {
 }
 
 type server struct {
-	logger       *slog.Logger
-	relay        relay.Relay
-	writeTimeout time.Duration
-	udp          *dns.Server
-	tcp          *dns.Server
+	logger *slog.Logger
+	relay  relay.Relay
+	udp    *dns.Server
+	tcp    *dns.Server
 }
 
 const (
@@ -34,9 +33,8 @@ const (
 
 func NewServer(baseLogger *slog.Logger, config cfg.Dns, relay relay.Relay) Server {
 	srv := &server{
-		logger:       baseLogger.With(logx.ComponentKey, componentName),
-		relay:        relay,
-		writeTimeout: config.WriteTimeout(),
+		logger: baseLogger.With(logx.ComponentKey, componentName),
+		relay:  relay,
 	}
 
 	srv.udp = &dns.Server{
@@ -115,10 +113,7 @@ func (s *server) handle(w dns.ResponseWriter, r *dns.Msg) {
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), s.writeTimeout)
-	defer cancel()
-
-	response, err := s.relay.Exchange(ctx, r)
+	response, err := s.relay.Exchange(context.Background(), r)
 	if err != nil {
 		logx.ErrorForDnsRequest(s.logger, w, "failed to query upstream",
 			"error", err,
