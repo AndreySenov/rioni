@@ -15,17 +15,13 @@ import (
 	"github.com/AndreySenov/rioni/internal/httpx"
 )
 
-type Client interface {
-	Query(ctx context.Context, endpoint string, dnsMessage []byte) ([]byte, error)
-}
-
-type client struct {
+type Client struct {
 	readLimit int64
 	client    *http.Client
 }
 
-func NewClient(config cfg.Rioni) Client {
-	return &client{
+func NewClient(config cfg.Rioni) *Client {
+	return &Client{
 		readLimit: config.Relay.Client.ReadLimit(),
 		client: &http.Client{
 			Transport: NewTransport(config.Relay.Client),
@@ -34,13 +30,7 @@ func NewClient(config cfg.Rioni) Client {
 	}
 }
 
-func (u *client) Query(ctx context.Context, endpoint string, dnsMessage []byte) ([]byte, error) {
-	if u == nil {
-		return nil, errors.New("upstream client is not initialized")
-	}
-	if u.client == nil {
-		return nil, errors.New("http client is not initialized")
-	}
+func (u *Client) Query(ctx context.Context, endpoint string, dnsMessage []byte) ([]byte, error) {
 	if len(dnsMessage) == 0 {
 		return nil, errors.New("dns message is empty")
 	}

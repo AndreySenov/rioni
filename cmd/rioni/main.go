@@ -15,10 +15,9 @@ import (
 
 	"github.com/AndreySenov/rioni/internal/cert"
 	"github.com/AndreySenov/rioni/internal/cfg"
-	"github.com/AndreySenov/rioni/internal/dns"
-	"github.com/AndreySenov/rioni/internal/doh"
 	"github.com/AndreySenov/rioni/internal/logx"
 	"github.com/AndreySenov/rioni/internal/relay"
+	"github.com/AndreySenov/rioni/internal/server"
 	"golang.org/x/sync/errgroup"
 )
 
@@ -88,7 +87,7 @@ func run(logger, baseLogger *slog.Logger, config cfg.Rioni) error {
 	g, gctx := errgroup.WithContext(ctx)
 
 	if httpConfig := config.Server.Http; httpConfig.IsEnabled() {
-		dohServer := doh.NewServer(baseLogger, httpConfig, dnsRelay)
+		dohServer := server.NewDOHServer(baseLogger, httpConfig, dnsRelay)
 		g.Go(func() error {
 			logger.Info("starting DNS-over-HTTPS server", "address", httpConfig.Address())
 			if err := dohServer.Run(gctx); err != nil {
@@ -99,7 +98,7 @@ func run(logger, baseLogger *slog.Logger, config cfg.Rioni) error {
 	}
 
 	if dnsConfig := config.Server.Dns; dnsConfig.IsEnabled() {
-		dnsServer := dns.NewServer(baseLogger, dnsConfig, dnsRelay)
+		dnsServer := server.NewDNSServer(baseLogger, dnsConfig, dnsRelay)
 		g.Go(func() error {
 			logger.Info("starting DNS server", "address", dnsConfig.Address())
 			if err := dnsServer.Run(gctx); err != nil {

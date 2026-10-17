@@ -21,22 +21,8 @@ func ErrorForHttpRequest(logger *slog.Logger, httpRequest *http.Request, message
 }
 
 func logForHttpRequest(logger *slog.Logger, httpRequest *http.Request, level slog.Level, message string, args ...any) {
-	if logger == nil {
-		logger = slog.Default()
-	}
-
-	ctx := context.Background()
-	if httpRequest != nil {
-		ctx = httpRequest.Context()
-
-		requestAttrs := httpx.GetRequestAttrs(httpRequest)
-		if requestAttrs != nil && len(requestAttrs) > 0 {
-			r := slog.Group("http_request", requestAttrs...)
-			args = append(args, r)
-		}
-	}
-
-	logger.Log(ctx, level, message, args...)
+	args = append(args, slog.Group("http_request", httpx.GetRequestAttrs(httpRequest)...))
+	logger.Log(httpRequest.Context(), level, message, args...)
 }
 
 func ErrorForDnsRequest(logger *slog.Logger, w dns.ResponseWriter, message string, args ...any) {
@@ -44,16 +30,6 @@ func ErrorForDnsRequest(logger *slog.Logger, w dns.ResponseWriter, message strin
 }
 
 func logForDnsRequest(logger *slog.Logger, w dns.ResponseWriter, level slog.Level, message string, args ...any) {
-	if logger == nil {
-		logger = slog.Default()
-	}
-
-	if w != nil {
-		requestAttrs := []any{
-			"remote_addr", w.RemoteAddr(),
-		}
-		args = append(args, requestAttrs...)
-	}
-
+	args = append(args, "remote_addr", w.RemoteAddr())
 	logger.Log(context.Background(), level, message, args...)
 }

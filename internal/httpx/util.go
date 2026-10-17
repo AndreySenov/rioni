@@ -4,7 +4,6 @@
 package httpx
 
 import (
-	"errors"
 	"mime"
 	"net/http"
 )
@@ -17,7 +16,7 @@ const (
 )
 
 func IsStatusOk(response *http.Response) bool {
-	return response != nil && response.StatusCode >= http.StatusOK && response.StatusCode < http.StatusMultipleChoices
+	return response.StatusCode >= http.StatusOK && response.StatusCode < http.StatusMultipleChoices
 }
 
 func IsStatusNotOk(response *http.Response) bool {
@@ -25,16 +24,10 @@ func IsStatusNotOk(response *http.Response) bool {
 }
 
 func GetResponseContentType(response *http.Response) (mediatype string, params map[string]string, err error) {
-	if response == nil {
-		return "", nil, errors.New("response is nil")
-	}
 	return mime.ParseMediaType(response.Header.Get(HeaderContentType))
 }
 
 func GetRequestAttrs(request *http.Request) []any {
-	if request == nil {
-		return nil
-	}
 	return []any{
 		"method", request.Method,
 		"host", request.Host,

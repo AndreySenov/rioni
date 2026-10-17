@@ -13,12 +13,8 @@ import (
 	"github.com/miekg/dns"
 )
 
-type Relay interface {
-	Exchange(ctx context.Context, query *dns.Msg) (*dns.Msg, error)
-}
-
-type relay struct {
-	client   Client
+type Relay struct {
+	client   *Client
 	upstream []string
 	timeout  time.Duration
 }
@@ -29,26 +25,17 @@ type queryResult struct {
 	err      error
 }
 
-func NewRelay(config cfg.Rioni) Relay {
-	return &relay{
+func NewRelay(config cfg.Rioni) *Relay {
+	return &Relay{
 		client:   NewClient(config),
 		upstream: append([]string(nil), config.Relay.Upstream...),
 		timeout:  config.Relay.Client.Timeout(),
 	}
 }
 
-func (r *relay) Exchange(ctx context.Context, query *dns.Msg) (*dns.Msg, error) {
-	if r == nil {
-		return nil, errors.New("relay is not initialized")
-	}
-	if r.client == nil {
-		return nil, errors.New("relay upstream client is not initialized")
-	}
+func (r *Relay) Exchange(ctx context.Context, query *dns.Msg) (*dns.Msg, error) {
 	if len(r.upstream) == 0 {
 		return nil, errors.New("no upstream configured")
-	}
-	if query == nil {
-		return nil, errors.New("query is nil")
 	}
 	if query.Response {
 		return nil, errors.New("query is a response")
@@ -84,7 +71,7 @@ func (r *relay) Exchange(ctx context.Context, query *dns.Msg) (*dns.Msg, error) 
 	return nil, fmt.Errorf("upstream queries failed: %w", errors.Join(errs...))
 }
 
-func (r *relay) query(ctx context.Context, query *dns.Msg) (chan queryResult, error) {
+func (r *Relay) query(ctx context.Context, query *dns.Msg) (chan queryResult, error) {
 	bytes, packErr := query.Pack()
 	if packErr != nil {
 		return nil, packErr

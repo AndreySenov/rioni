@@ -1,12 +1,11 @@
 // Copyright (c) 2026 Andrey Senov
 // SPDX-License-Identifier: Apache-2.0
 
-package dns
+package server
 
 import (
 	"context"
 	"log/slog"
-	"time"
 
 	"github.com/AndreySenov/rioni/internal/cfg"
 	"github.com/AndreySenov/rioni/internal/logx"
@@ -15,25 +14,20 @@ import (
 	"golang.org/x/sync/errgroup"
 )
 
-type Server interface {
-	Run(ctx context.Context) error
-}
-
-type server struct {
+type DNSServer struct {
 	logger *slog.Logger
-	relay  relay.Relay
+	relay  *relay.Relay
 	udp    *dns.Server
 	tcp    *dns.Server
 }
 
 const (
-	componentName   = "dns-server"
-	shutdownTimeout = 10 * time.Second
+	dnsComponentName = "dns-server"
 )
 
-func NewServer(baseLogger *slog.Logger, config cfg.Dns, relay relay.Relay) Server {
-	srv := &server{
-		logger: baseLogger.With(logx.ComponentKey, componentName),
+func NewDNSServer(baseLogger *slog.Logger, config cfg.Dns, relay *relay.Relay) *DNSServer {
+	srv := &DNSServer{
+		logger: baseLogger.With(logx.ComponentKey, dnsComponentName),
 		relay:  relay,
 	}
 
@@ -56,14 +50,14 @@ func NewServer(baseLogger *slog.Logger, config cfg.Dns, relay relay.Relay) Serve
 	return srv
 }
 
-func (s *server) Run(ctx context.Context) error {
+func (s *DNSServer) Run(ctx context.Context) error {
 	g, gctx := errgroup.WithContext(ctx)
-	g.Go(func() error { return serve(gctx, s.udp) })
-	g.Go(func() error { return serve(gctx, s.tcp) })
+	g.Go(func() error { return serveDNS(gctx, s.udp) })
+	g.Go(func() error { return serveDNS(gctx, s.tcp) })
 	return g.Wait()
 }
 
-func serve(ctx context.Context, srv *dns.Server) error {
+func serveDNS(ctx context.Context, srv *dns.Server) error {
 	started := make(chan struct{})
 	srv.NotifyStartedFunc = func() { close(started) }
 
@@ -94,25 +88,7 @@ func serve(ctx context.Context, srv *dns.Server) error {
 	return <-serveErr
 }
 
-func (s *server) handle(w dns.ResponseWriter, r *dns.Msg) {
-	if s == nil {
-		slog.Error("dns server is not initialized")
-		handleFailed(w, r)
-		return
-	}
-
-	if s.relay == nil {
-		logx.ErrorForDnsRequest(s.logger, w, "DNS relay is not initialized")
-		handleFailed(w, r)
-		return
-	}
-
-	if r == nil {
-		logx.ErrorForDnsRequest(s.logger, w, "DNS request is nil")
-		handleFailed(w, r)
-		return
-	}
-
+func (s *DNSServer) handle(w dns.ResponseWriter, r *dns.Msg) {
 	response, err := s.relay.Exchange(context.Background(), r)
 	if err != nil {
 		logx.ErrorForDnsRequest(s.logger, w, "failed to query upstream",
@@ -131,9 +107,6 @@ func (s *server) handle(w dns.ResponseWriter, r *dns.Msg) {
 }
 
 func handleFailed(w dns.ResponseWriter, r *dns.Msg) {
-	if w == nil || r == nil {
-		return
-	}
 	m := new(dns.Msg)
 	m.SetRcode(r, dns.RcodeServerFailure)
 	_ = w.WriteMsg(m)

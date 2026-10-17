@@ -14,7 +14,7 @@ import (
 	"github.com/AndreySenov/rioni/internal/cfg"
 )
 
-func NewTransport(config cfg.Client) http.RoundTripper {
+func NewTransport(config cfg.Client) *http.Transport {
 	dnsServers := normalizeDnsServers(config)
 
 	resolver := &net.Resolver{

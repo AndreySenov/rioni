@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Andrey Senov
 // SPDX-License-Identifier: Apache-2.0
 
-package doh
+package server
 
 import (
 	"context"
@@ -12,7 +12,6 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
-	"time"
 
 	"github.com/AndreySenov/rioni/internal/cfg"
 	"github.com/AndreySenov/rioni/internal/httpx"
@@ -21,28 +20,23 @@ import (
 	"github.com/miekg/dns"
 )
 
-type Server interface {
-	Run(ctx context.Context) error
-}
-
-type server struct {
+type DOHServer struct {
 	logger    *slog.Logger
 	readLimit int64
 	certFile  string
 	keyFile   string
-	relay     relay.Relay
+	relay     *relay.Relay
 	http      *http.Server
 }
 
 const (
-	componentName   = "doh-server"
-	uri             = "/dns-query"
-	shutdownTimeout = 10 * time.Second
+	dohComponentName = "doh-server"
+	dohURI           = "/dns-query"
 )
 
-func NewServer(baseLogger *slog.Logger, config cfg.Http, relay relay.Relay) Server {
-	srv := &server{
-		logger:    baseLogger.With(logx.ComponentKey, componentName),
+func NewDOHServer(baseLogger *slog.Logger, config cfg.Http, relay *relay.Relay) *DOHServer {
+	srv := &DOHServer{
+		logger:    baseLogger.With(logx.ComponentKey, dohComponentName),
 		readLimit: config.ReadLimit(),
 		certFile:  config.Tls.CertFile(),
 		keyFile:   config.Tls.KeyFile(),
@@ -50,7 +44,7 @@ func NewServer(baseLogger *slog.Logger, config cfg.Http, relay relay.Relay) Serv
 	}
 
 	mux := http.NewServeMux()
-	mux.HandleFunc(uri, srv.handle)
+	mux.HandleFunc(dohURI, srv.handle)
 
 	srv.http = &http.Server{
 		Addr:    config.Address(),
@@ -67,7 +61,7 @@ func NewServer(baseLogger *slog.Logger, config cfg.Http, relay relay.Relay) Serv
 	return srv
 }
 
-func (s *server) Run(ctx context.Context) error {
+func (s *DOHServer) Run(ctx context.Context) error {
 	listener, err := net.Listen("tcp", s.http.Addr)
 	if err != nil {
 		return err
@@ -98,19 +92,7 @@ func (s *server) Run(ctx context.Context) error {
 	return nil
 }
 
-func (s *server) handle(w http.ResponseWriter, r *http.Request) {
-	if s == nil {
-		slog.Error("http server is not initialized")
-		httpx.ErrorInternalServerError(w)
-		return
-	}
-
-	if s.relay == nil {
-		s.logger.Error("DNS relay is not initialized")
-		httpx.ErrorInternalServerError(w)
-		return
-	}
-
+func (s *DOHServer) handle(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodPost:
 		s.handlePost(w, r)
@@ -123,7 +105,7 @@ func (s *server) handle(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (s *server) handlePost(w http.ResponseWriter, r *http.Request) {
+func (s *DOHServer) handlePost(w http.ResponseWriter, r *http.Request) {
 	defer func() {
 		_ = r.Body.Close()
 	}()
@@ -186,7 +168,7 @@ func (s *server) handlePost(w http.ResponseWriter, r *http.Request) {
 	s.exchange(body, w, r)
 }
 
-func (s *server) handleGet(w http.ResponseWriter, r *http.Request) {
+func (s *DOHServer) handleGet(w http.ResponseWriter, r *http.Request) {
 	dnsParam := r.URL.Query().Get("dns")
 	if dnsParam == "" {
 		logx.WarnForHttpRequest(s.logger, r, "missing dns query parameter")
@@ -206,7 +188,7 @@ func (s *server) handleGet(w http.ResponseWriter, r *http.Request) {
 	s.exchange(dnsMessage, w, r)
 }
 
-func (s *server) exchange(dnsMessage []byte, w http.ResponseWriter, r *http.Request) {
+func (s *DOHServer) exchange(dnsMessage []byte, w http.ResponseWriter, r *http.Request) {
 	query := new(dns.Msg)
 	unpackErr := query.Unpack(dnsMessage)
 	if unpackErr != nil {
