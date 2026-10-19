@@ -5,6 +5,7 @@ package cfg
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -204,6 +205,102 @@ func TestReadEnvToTarget(t *testing.T) {
 	log := cfg.Rioni.Log
 	require.Equal(t, "text", log.FormatStr)
 	require.Equal(t, "text", log.Format())
+}
+
+func TestReadEnvToTargetKeepsFileValues(t *testing.T) {
+	path := writeConfigFile(t, `
+rioni:
+  relay:
+    upstream:
+      - https://upstream-file.example
+    client:
+      timeout: 9s
+      read-limit: 2mb
+      dns:
+        - 9.9.9.9
+  server:
+    http:
+      enable: false
+      address: 127.0.0.1:18444
+      read-header-timeout: 3s
+      read-timeout: 4s
+      read-limit: 32kb
+      write-timeout: 6s
+      tls:
+        cert-file: tls/file.crt
+        key-file: tls/file.key
+        build-self-signed: false
+    dns:
+      enable: false
+      address: 127.0.0.1:15400
+      read-timeout: 1s
+  log:
+    format: json
+`)
+
+	cfg, err := ReadFile(path)
+	require.NoError(t, err)
+
+	cfg, err = ReadEnvToTarget(cfg)
+	require.NoError(t, err)
+
+	relay := cfg.Rioni.Relay
+	require.Equal(t, []string{"https://upstream-file.example"}, relay.Upstream)
+	require.Equal(t, 9*time.Second, relay.Client.Timeout())
+	require.Equal(t, int64(2*1024*1024), relay.Client.ReadLimit())
+	require.Equal(t, []string{"9.9.9.9"}, relay.Client.Dns)
+
+	http := cfg.Rioni.Server.Http
+	require.False(t, http.IsEnabled())
+	require.Equal(t, "127.0.0.1:18444", http.Address())
+	require.Equal(t, 3*time.Second, http.ReadHeaderTimeout())
+	require.Equal(t, 4*time.Second, http.ReadTimeout())
+	require.Equal(t, int64(32*1024), http.ReadLimit())
+	require.Equal(t, 6*time.Second, http.WriteTimeout())
+	require.Equal(t, 30*time.Second, http.IdleTimeout(), "missing in file, default expected")
+	require.Equal(t, "tls/file.crt", http.Tls.CertFile())
+	require.Equal(t, "tls/file.key", http.Tls.KeyFile())
+	require.False(t, http.Tls.IsBuildSelfSigned())
+
+	dns := cfg.Rioni.Server.Dns
+	require.False(t, dns.IsEnabled())
+	require.Equal(t, "127.0.0.1:15400", dns.Address())
+	require.Equal(t, time.Second, dns.ReadTimeout())
+	require.Equal(t, 2*time.Second, dns.WriteTimeout(), "missing in file, default expected")
+
+	require.Equal(t, "json", cfg.Rioni.Log.Format())
+}
+
+func TestReadEnvToTargetMixesFileEnvAndDefaults(t *testing.T) {
+	path := writeConfigFile(t, `
+rioni:
+  server:
+    dns:
+      address: 127.0.0.1:15400
+      read-timeout: 1s
+`)
+	t.Setenv(EnvRioniServerDnsAddress, "127.0.0.1:2053")
+
+	cfg, err := ReadFile(path)
+	require.NoError(t, err)
+
+	cfg, err = ReadEnvToTarget(cfg)
+	require.NoError(t, err)
+
+	dns := cfg.Rioni.Server.Dns
+	require.Equal(t, "127.0.0.1:2053", dns.Address(), "environment overrides file")
+	require.Equal(t, time.Second, dns.ReadTimeout(), "file value kept")
+	require.Equal(t, 2*time.Second, dns.WriteTimeout(), "default for missing value")
+	require.True(t, dns.IsEnabled(), "default for missing value")
+}
+
+func writeConfigFile(t *testing.T, content string) string {
+	t.Helper()
+
+	path := filepath.Join(t.TempDir(), "rioni.cfg.yml")
+	require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
+
+	return path
 }
 
 func TestReadFile(t *testing.T) {

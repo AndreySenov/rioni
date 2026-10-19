@@ -16,8 +16,19 @@ func ReadEnv() (Config, error) {
 }
 
 func ReadEnvToTarget(target Config) (Config, error) {
-	err := env.Parse(&target)
-	if err != nil {
+	defaultsOnly := env.Options{
+		Environment:                  map[string]string{},
+		SetDefaultsForZeroValuesOnly: true,
+	}
+	if err := env.ParseWithOptions(&target, defaultsOnly); err != nil {
+		var zero Config
+		return zero, err
+	}
+
+	environmentOnly := env.Options{
+		DefaultValueTagName: "envDefaultDisabled",
+	}
+	if err := env.ParseWithOptions(&target, environmentOnly); err != nil {
 		var zero Config
 		return zero, err
 	}
