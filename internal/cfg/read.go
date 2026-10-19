@@ -12,23 +12,11 @@ import (
 )
 
 func ReadEnv() (Config, error) {
-	return env.ParseAs[Config]()
+	return ReadEnvToTarget(Default())
 }
 
 func ReadEnvToTarget(target Config) (Config, error) {
-	defaultsOnly := env.Options{
-		Environment:                  map[string]string{},
-		SetDefaultsForZeroValuesOnly: true,
-	}
-	if err := env.ParseWithOptions(&target, defaultsOnly); err != nil {
-		var zero Config
-		return zero, err
-	}
-
-	environmentOnly := env.Options{
-		DefaultValueTagName: "envDefaultDisabled",
-	}
-	if err := env.ParseWithOptions(&target, environmentOnly); err != nil {
+	if err := env.Parse(&target); err != nil {
 		var zero Config
 		return zero, err
 	}
@@ -37,26 +25,20 @@ func ReadEnvToTarget(target Config) (Config, error) {
 }
 
 func ReadFile(path string) (Config, error) {
-	return readYamlFile[Config](path)
-}
-
-func readYamlFile[T any](path string) (T, error) {
-	var zero T
-
 	b, err := os.ReadFile(path)
 	if err != nil {
-		return zero, err
+		return Config{}, err
 	}
 
 	substituted, err := envsubst.Bytes(b)
 	if err != nil {
-		return zero, err
+		return Config{}, err
 	}
 
-	var result T
-	if err := yaml.Unmarshal(substituted, &result); err != nil {
-		return zero, err
+	config := Default()
+	if err := yaml.Unmarshal(substituted, &config); err != nil {
+		return Config{}, err
 	}
 
-	return result, nil
+	return config, nil
 }

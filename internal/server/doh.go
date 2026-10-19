@@ -37,9 +37,9 @@ const (
 func NewDOHServer(baseLogger *slog.Logger, config cfg.Http, relay *relay.Relay) *DOHServer {
 	srv := &DOHServer{
 		logger:    baseLogger.With(logx.ComponentKey, dohComponentName),
-		readLimit: config.ReadLimit(),
-		certFile:  config.Tls.CertFile(),
-		keyFile:   config.Tls.KeyFile(),
+		readLimit: int64(config.ReadLimit),
+		certFile:  config.Tls.CertFile,
+		keyFile:   config.Tls.KeyFile,
 		relay:     relay,
 	}
 
@@ -47,15 +47,15 @@ func NewDOHServer(baseLogger *slog.Logger, config cfg.Http, relay *relay.Relay) 
 	mux.HandleFunc(dohURI, srv.handle)
 
 	srv.http = &http.Server{
-		Addr:    config.Address(),
+		Addr:    config.Address,
 		Handler: mux,
 		TLSConfig: &tls.Config{
 			MinVersion: tls.VersionTLS13,
 		},
-		ReadHeaderTimeout: config.ReadHeaderTimeout(),
-		ReadTimeout:       config.ReadTimeout(),
-		WriteTimeout:      config.WriteTimeout(),
-		IdleTimeout:       config.IdleTimeout(),
+		ReadHeaderTimeout: config.ReadHeaderTimeout,
+		ReadTimeout:       config.ReadTimeout,
+		WriteTimeout:      config.WriteTimeout,
+		IdleTimeout:       config.IdleTimeout,
 	}
 
 	return srv

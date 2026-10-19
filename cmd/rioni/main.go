@@ -46,7 +46,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	baseLogger := logx.NewLog(config.Rioni.Log.Format(), "rioni", version)
+	baseLogger := logx.NewLog(config.Rioni.Log.Format, "rioni", version)
 	slog.SetDefault(baseLogger)
 
 	logger := baseLogger.With(logx.ComponentKey, "main")
@@ -54,13 +54,13 @@ func main() {
 	logger.Info("starting Rioni")
 
 	serverConfig := config.Rioni.Server
-	anyServerEnabled := serverConfig.Http.IsEnabled() || serverConfig.Dns.IsEnabled()
+	anyServerEnabled := serverConfig.Http.Enable || serverConfig.Dns.Enable
 	if !anyServerEnabled {
 		logger.Error("no servers are enabled, shutting down")
 		os.Exit(1)
 	}
 
-	if serverConfig.Http.IsEnabled() {
+	if serverConfig.Http.Enable {
 		if err := cert.Check(serverConfig.Http.Tls); err != nil {
 			logger.Error("TLS certificate error, shutting down", "error", err)
 			os.Exit(1)
@@ -86,10 +86,10 @@ func run(logger, baseLogger *slog.Logger, config cfg.Rioni) error {
 	dnsRelay := relay.NewRelay(config)
 	g, gctx := errgroup.WithContext(ctx)
 
-	if httpConfig := config.Server.Http; httpConfig.IsEnabled() {
+	if httpConfig := config.Server.Http; httpConfig.Enable {
 		dohServer := server.NewDOHServer(baseLogger, httpConfig, dnsRelay)
 		g.Go(func() error {
-			logger.Info("starting DNS-over-HTTPS server", "address", httpConfig.Address())
+			logger.Info("starting DNS-over-HTTPS server", "address", httpConfig.Address)
 			if err := dohServer.Run(gctx); err != nil {
 				return fmt.Errorf("DNS-over-HTTPS server: %w", err)
 			}
@@ -97,10 +97,10 @@ func run(logger, baseLogger *slog.Logger, config cfg.Rioni) error {
 		})
 	}
 
-	if dnsConfig := config.Server.Dns; dnsConfig.IsEnabled() {
+	if dnsConfig := config.Server.Dns; dnsConfig.Enable {
 		dnsServer := server.NewDNSServer(baseLogger, dnsConfig, dnsRelay)
 		g.Go(func() error {
-			logger.Info("starting DNS server", "address", dnsConfig.Address())
+			logger.Info("starting DNS server", "address", dnsConfig.Address)
 			if err := dnsServer.Run(gctx); err != nil {
 				return fmt.Errorf("DNS server: %w", err)
 			}

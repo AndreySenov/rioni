@@ -47,6 +47,15 @@ Should a property exist in both, the environment variable takes precedence.
 The configuration file supports the `${VARIABLE:-fallback}` syntax,
 allowing you to inject any environment variable into your settings.
 
+## Value Formats
+
+- Duration - a number with a unit, such as `500ms`, `5s` or `1m`. All timeouts must be positive: zero is rejected.
+- Size - a number of bytes with an optional `b`, `kb`, `mb` or `gb` suffix, such as `65536`, `64kb` or `1mb`.
+  Units are binary: `1kb` is 1024 bytes. All read limits must be positive.
+- Boolean - `true` or `false`. Environment variables also accept `1`, `0`, `t` and `f`.
+
+Rioni refuses to start if a value cannot be parsed or is out of range, and reports the invalid value.
+
 ## Configuration File Properties
 
 - `rioni` - Top-level configuration section.

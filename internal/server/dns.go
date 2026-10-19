@@ -33,17 +33,17 @@ func NewDNSServer(baseLogger *slog.Logger, config cfg.Dns, relay *relay.Relay) *
 
 	srv.udp = &dns.Server{
 		Net:          "udp",
-		Addr:         config.Address(),
-		ReadTimeout:  config.ReadTimeout(),
-		WriteTimeout: config.WriteTimeout(),
+		Addr:         config.Address,
+		ReadTimeout:  config.ReadTimeout,
+		WriteTimeout: config.WriteTimeout,
 		Handler:      dns.HandlerFunc(srv.handle),
 	}
 
 	srv.tcp = &dns.Server{
 		Net:          "tcp",
-		Addr:         config.Address(),
-		ReadTimeout:  config.ReadTimeout(),
-		WriteTimeout: config.WriteTimeout(),
+		Addr:         config.Address,
+		ReadTimeout:  config.ReadTimeout,
+		WriteTimeout: config.WriteTimeout,
 		Handler:      dns.HandlerFunc(srv.handle),
 	}
 

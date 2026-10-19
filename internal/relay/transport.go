@@ -43,7 +43,7 @@ func NewTransport(config cfg.Client) *http.Transport {
 					defer wg.Done()
 
 					d := net.Dialer{
-						Timeout: config.Timeout(),
+						Timeout: config.Timeout,
 					}
 
 					conn, err := d.DialContext(ctx, network, dnsServer)
@@ -94,7 +94,7 @@ func NewTransport(config cfg.Client) *http.Transport {
 
 	dialer := &net.Dialer{
 		Resolver: resolver,
-		Timeout:  config.Timeout(),
+		Timeout:  config.Timeout,
 	}
 
 	transport := http.DefaultTransport.(*http.Transport).Clone()

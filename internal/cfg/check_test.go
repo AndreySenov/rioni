@@ -5,6 +5,7 @@ package cfg
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 )
@@ -32,44 +33,44 @@ func TestCheck(t *testing.T) {
 
 	t.Run("http enabled missing address", func(t *testing.T) {
 		config := config()
-		config.Rioni.Server.Http.AddressStr = ""
+		config.Rioni.Server.Http.Address = ""
 		err := Check(config)
 		require.EqualError(t, err, "DNS-over-HTTPS server configuration error: listen address must be specified")
 	})
 
 	t.Run("http enabled missing cert file", func(t *testing.T) {
 		config := config()
-		config.Rioni.Server.Http.Tls.CertFileStr = ""
+		config.Rioni.Server.Http.Tls.CertFile = ""
 		err := Check(config)
 		require.EqualError(t, err, "DNS-over-HTTPS server TLS configuration error: certificate file path must be specified")
 	})
 
 	t.Run("http enabled missing key file", func(t *testing.T) {
 		config := config()
-		config.Rioni.Server.Http.Tls.KeyFileStr = ""
+		config.Rioni.Server.Http.Tls.KeyFile = ""
 		err := Check(config)
 		require.EqualError(t, err, "DNS-over-HTTPS server TLS configuration error: private key file path must be specified")
 	})
 
 	t.Run("dns enabled missing address", func(t *testing.T) {
 		config := config()
-		config.Rioni.Server.Dns.AddressStr = ""
+		config.Rioni.Server.Dns.Address = ""
 		err := Check(config)
 		require.EqualError(t, err, "DNS server configuration error: listen address must be specified")
 	})
 
 	t.Run("http disabled no validation", func(t *testing.T) {
 		config := config()
-		config.Rioni.Server.Http.EnableStr = "false"
-		config.Rioni.Server.Http.AddressStr = ""
+		config.Rioni.Server.Http.Enable = false
+		config.Rioni.Server.Http.Address = ""
 		err := Check(config)
 		require.NoError(t, err)
 	})
 
 	t.Run("dns disabled no validation", func(t *testing.T) {
 		config := config()
-		config.Rioni.Server.Dns.EnableStr = "false"
-		config.Rioni.Server.Dns.AddressStr = ""
+		config.Rioni.Server.Dns.Enable = false
+		config.Rioni.Server.Dns.Address = ""
 		err := Check(config)
 		require.NoError(t, err)
 	})
@@ -77,46 +78,87 @@ func TestCheck(t *testing.T) {
 	t.Run("log format", func(t *testing.T) {
 		config := config()
 
-		config.Rioni.Log.FormatStr = "json"
+		config.Rioni.Log.Format = "json"
 		err := Check(config)
 		require.NoError(t, err)
 
-		config.Rioni.Log.FormatStr = "text"
+		config.Rioni.Log.Format = "text"
 		err = Check(config)
 		require.NoError(t, err)
 	})
 
 	t.Run("invalid log format", func(t *testing.T) {
 		config := config()
-		config.Rioni.Log.FormatStr = "invalid"
+		config.Rioni.Log.Format = "invalid"
 		err := Check(config)
 		require.EqualError(t, err, "log configuration error: unsupported log format invalid, specify json or text")
+	})
+
+	t.Run("client timeout must be positive", func(t *testing.T) {
+		config := config()
+		config.Rioni.Relay.Client.Timeout = 0
+		err := Check(config)
+		require.EqualError(t, err, "relay client configuration error: timeout must be positive, got 0s")
+	})
+
+	t.Run("client read limit must be positive", func(t *testing.T) {
+		config := config()
+		config.Rioni.Relay.Client.ReadLimit = 0
+		err := Check(config)
+		require.EqualError(t, err, "relay client configuration error: read-limit must be positive, got 0")
+	})
+
+	t.Run("http read limit must be positive", func(t *testing.T) {
+		config := config()
+		config.Rioni.Server.Http.ReadLimit = -1
+		err := Check(config)
+		require.EqualError(t, err, "DNS-over-HTTPS server configuration error: read-limit must be positive, got -1")
+	})
+
+	t.Run("http timeout must be positive", func(t *testing.T) {
+		config := config()
+		config.Rioni.Server.Http.IdleTimeout = -time.Second
+		err := Check(config)
+		require.EqualError(t, err, "DNS-over-HTTPS server configuration error: idle-timeout must be positive, got -1s")
+	})
+
+	t.Run("dns timeout must be positive", func(t *testing.T) {
+		config := config()
+		config.Rioni.Server.Dns.WriteTimeout = -time.Second
+		err := Check(config)
+		require.EqualError(t, err, "DNS server configuration error: write-timeout must be positive, got -1s")
+	})
+
+	t.Run("zero http timeout is forbidden", func(t *testing.T) {
+		config := config()
+		config.Rioni.Server.Http.ReadHeaderTimeout = 0
+		err := Check(config)
+		require.EqualError(t, err, "DNS-over-HTTPS server configuration error: read-header-timeout must be positive, got 0s")
+	})
+
+	t.Run("zero dns timeout is forbidden", func(t *testing.T) {
+		config := config()
+		config.Rioni.Server.Dns.ReadTimeout = 0
+		err := Check(config)
+		require.EqualError(t, err, "DNS server configuration error: read-timeout must be positive, got 0s")
+	})
+
+	t.Run("timeouts of disabled servers are not checked", func(t *testing.T) {
+		config := config()
+		config.Rioni.Server.Http.Enable = false
+		config.Rioni.Server.Http.ReadTimeout = 0
+		config.Rioni.Server.Dns.Enable = false
+		config.Rioni.Server.Dns.ReadTimeout = 0
+		err := Check(config)
+		require.NoError(t, err)
 	})
 }
 
 func config() Config {
-	return Config{
-		Rioni: Rioni{
-			Relay: Relay{
-				Upstream: []string{"https://dns.google/dns-query"},
-				Client: Client{
-					Dns: []string{"8.8.8.8:53"},
-				},
-			},
-			Server: Server{
-				Http: Http{
-					EnableStr:  "true",
-					AddressStr: ":443",
-					Tls: Tls{
-						CertFileStr: "/tmp/cert.pem",
-						KeyFileStr:  "/tmp/key.pem",
-					},
-				},
-				Dns: Dns{
-					EnableStr:  "true",
-					AddressStr: ":53",
-				},
-			},
-		},
-	}
+	config := Default()
+	config.Rioni.Relay.Upstream = []string{"https://dns.google/dns-query"}
+	config.Rioni.Relay.Client.Dns = []string{"8.8.8.8:53"}
+	config.Rioni.Server.Http.Tls.CertFile = "/tmp/cert.pem"
+	config.Rioni.Server.Http.Tls.KeyFile = "/tmp/key.pem"
+	return config
 }

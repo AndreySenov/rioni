@@ -23,18 +23,9 @@ type Relay struct {
 }
 
 type Client struct {
-	TimeoutStr   string   `yaml:"timeout" env:"TIMEOUT" envDefault:"5s"`
-	ReadLimitStr string   `yaml:"read-limit" env:"READ_LIMIT" envDefault:"1mb"`
-	Dns          []string `yaml:"dns" env:"DNS" envSeparator:","`
-}
-
-func (c Client) Timeout() time.Duration {
-	d, _ := time.ParseDuration(c.TimeoutStr)
-	return d
-}
-
-func (c Client) ReadLimit() int64 {
-	return parseSize(c.ReadLimitStr)
+	Timeout   time.Duration `yaml:"timeout" env:"TIMEOUT"`
+	ReadLimit Size          `yaml:"read-limit" env:"READ_LIMIT"`
+	Dns       []string      `yaml:"dns" env:"DNS" envSeparator:","`
 }
 
 type Server struct {
@@ -43,95 +34,65 @@ type Server struct {
 }
 
 type Http struct {
-	EnableStr            string `yaml:"enable" env:"ENABLE" envDefault:"true"`
-	AddressStr           string `yaml:"address" env:"ADDRESS" envDefault:":443"`
-	ReadHeaderTimeoutStr string `yaml:"read-header-timeout" env:"READ_HEADER_TIMEOUT" envDefault:"5s"`
-	ReadTimeoutStr       string `yaml:"read-timeout" env:"READ_TIMEOUT" envDefault:"10s"`
-	ReadLimitStr         string `yaml:"read-limit" env:"READ_LIMIT" envDefault:"64kb"`
-	WriteTimeoutStr      string `yaml:"write-timeout" env:"WRITE_TIMEOUT" envDefault:"10s"`
-	IdleTimeoutStr       string `yaml:"idle-timeout" env:"IDLE_TIMEOUT" envDefault:"30s"`
-	Tls                  Tls    `yaml:"tls" envPrefix:"TLS_"`
-}
-
-func (h Http) IsEnabled() bool {
-	return parseBool(h.EnableStr)
-}
-
-func (h Http) Address() string {
-	return h.AddressStr
-}
-
-func (h Http) ReadHeaderTimeout() time.Duration {
-	d, _ := time.ParseDuration(h.ReadHeaderTimeoutStr)
-	return d
-}
-
-func (h Http) ReadTimeout() time.Duration {
-	d, _ := time.ParseDuration(h.ReadTimeoutStr)
-	return d
-}
-
-func (h Http) ReadLimit() int64 {
-	return parseSize(h.ReadLimitStr)
-}
-
-func (h Http) WriteTimeout() time.Duration {
-	d, _ := time.ParseDuration(h.WriteTimeoutStr)
-	return d
-}
-
-func (h Http) IdleTimeout() time.Duration {
-	d, _ := time.ParseDuration(h.IdleTimeoutStr)
-	return d
+	Enable            bool          `yaml:"enable" env:"ENABLE"`
+	Address           string        `yaml:"address" env:"ADDRESS"`
+	ReadHeaderTimeout time.Duration `yaml:"read-header-timeout" env:"READ_HEADER_TIMEOUT"`
+	ReadTimeout       time.Duration `yaml:"read-timeout" env:"READ_TIMEOUT"`
+	ReadLimit         Size          `yaml:"read-limit" env:"READ_LIMIT"`
+	WriteTimeout      time.Duration `yaml:"write-timeout" env:"WRITE_TIMEOUT"`
+	IdleTimeout       time.Duration `yaml:"idle-timeout" env:"IDLE_TIMEOUT"`
+	Tls               Tls           `yaml:"tls" envPrefix:"TLS_"`
 }
 
 type Tls struct {
-	CertFileStr        string `yaml:"cert-file" env:"CERT_FILE"`
-	KeyFileStr         string `yaml:"key-file" env:"KEY_FILE"`
-	BuildSelfSignedStr string `yaml:"build-self-signed" env:"BUILD_SELF_SIGNED" envDefault:"true"`
-}
-
-func (t Tls) CertFile() string {
-	return t.CertFileStr
-}
-
-func (t Tls) KeyFile() string {
-	return t.KeyFileStr
-}
-
-func (t Tls) IsBuildSelfSigned() bool {
-	return parseBool(t.BuildSelfSignedStr)
+	CertFile        string `yaml:"cert-file" env:"CERT_FILE"`
+	KeyFile         string `yaml:"key-file" env:"KEY_FILE"`
+	BuildSelfSigned bool   `yaml:"build-self-signed" env:"BUILD_SELF_SIGNED"`
 }
 
 type Dns struct {
-	EnableStr       string `yaml:"enable" env:"ENABLE" envDefault:"true"`
-	AddressStr      string `yaml:"address" env:"ADDRESS" envDefault:":53"`
-	ReadTimeoutStr  string `yaml:"read-timeout" env:"READ_TIMEOUT" envDefault:"2s"`
-	WriteTimeoutStr string `yaml:"write-timeout" env:"WRITE_TIMEOUT" envDefault:"2s"`
-}
-
-func (d Dns) IsEnabled() bool {
-	return parseBool(d.EnableStr)
-}
-
-func (d Dns) Address() string {
-	return d.AddressStr
-}
-
-func (d Dns) ReadTimeout() time.Duration {
-	dur, _ := time.ParseDuration(d.ReadTimeoutStr)
-	return dur
-}
-
-func (d Dns) WriteTimeout() time.Duration {
-	dur, _ := time.ParseDuration(d.WriteTimeoutStr)
-	return dur
+	Enable       bool          `yaml:"enable" env:"ENABLE"`
+	Address      string        `yaml:"address" env:"ADDRESS"`
+	ReadTimeout  time.Duration `yaml:"read-timeout" env:"READ_TIMEOUT"`
+	WriteTimeout time.Duration `yaml:"write-timeout" env:"WRITE_TIMEOUT"`
 }
 
 type Log struct {
-	FormatStr string `yaml:"format" env:"FORMAT" envDefault:"text"`
+	Format string `yaml:"format" env:"FORMAT"`
 }
 
-func (l Log) Format() string {
-	return l.FormatStr
+func Default() Config {
+	return Config{
+		Rioni: Rioni{
+			Relay: Relay{
+				Client: Client{
+					Timeout:   5 * time.Second,
+					ReadLimit: 1 * MB,
+				},
+			},
+			Server: Server{
+				Http: Http{
+					Enable:            true,
+					Address:           ":443",
+					ReadHeaderTimeout: 5 * time.Second,
+					ReadTimeout:       10 * time.Second,
+					ReadLimit:         64 * KB,
+					WriteTimeout:      10 * time.Second,
+					IdleTimeout:       30 * time.Second,
+					Tls: Tls{
+						BuildSelfSigned: true,
+					},
+				},
+				Dns: Dns{
+					Enable:       true,
+					Address:      ":53",
+					ReadTimeout:  2 * time.Second,
+					WriteTimeout: 2 * time.Second,
+				},
+			},
+			Log: Log{
+				Format: "text",
+			},
+		},
+	}
 }

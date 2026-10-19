@@ -29,7 +29,7 @@ func NewRelay(config cfg.Rioni) *Relay {
 	return &Relay{
 		client:   NewClient(config),
 		upstream: append([]string(nil), config.Relay.Upstream...),
-		timeout:  config.Relay.Client.Timeout(),
+		timeout:  config.Relay.Client.Timeout,
 	}
 }
 

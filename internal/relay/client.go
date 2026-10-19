@@ -22,10 +22,10 @@ type Client struct {
 
 func NewClient(config cfg.Rioni) *Client {
 	return &Client{
-		readLimit: config.Relay.Client.ReadLimit(),
+		readLimit: int64(config.Relay.Client.ReadLimit),
 		client: &http.Client{
 			Transport: NewTransport(config.Relay.Client),
-			Timeout:   config.Relay.Client.Timeout(),
+			Timeout:   config.Relay.Client.Timeout,
 		},
 	}
 }

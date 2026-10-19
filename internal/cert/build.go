@@ -54,7 +54,7 @@ func Build(tls cfg.Tls) error {
 		return err
 	}
 
-	if err := writeFile(tls.CertFile(), 0o644, &pem.Block{Type: "CERTIFICATE", Bytes: certDER}); err != nil {
+	if err := writeFile(tls.CertFile, 0o644, &pem.Block{Type: "CERTIFICATE", Bytes: certDER}); err != nil {
 		return err
 	}
 
@@ -63,7 +63,7 @@ func Build(tls cfg.Tls) error {
 		return err
 	}
 
-	if err := writeFile(tls.KeyFile(), 0o600, &pem.Block{Type: "PRIVATE KEY", Bytes: privateKeyBytes}); err != nil {
+	if err := writeFile(tls.KeyFile, 0o600, &pem.Block{Type: "PRIVATE KEY", Bytes: privateKeyBytes}); err != nil {
 		return err
 	}
 
