@@ -9,18 +9,18 @@ import (
 )
 
 const (
-	ContentTypeApplicationDnsMessage = "application/dns-message"
+	ContentTypeApplicationDNSMessage = "application/dns-message"
 	HeaderAccept                     = "Accept"
 	HeaderAllow                      = "Allow"
 	HeaderContentType                = "Content-Type"
 )
 
-func IsStatusOk(response *http.Response) bool {
+func IsStatusOK(response *http.Response) bool {
 	return response.StatusCode >= http.StatusOK && response.StatusCode < http.StatusMultipleChoices
 }
 
-func IsStatusNotOk(response *http.Response) bool {
-	return !IsStatusOk(response)
+func IsStatusNotOK(response *http.Response) bool {
+	return !IsStatusOK(response)
 }
 
 func GetResponseContentType(response *http.Response) (mediatype string, params map[string]string, err error) {

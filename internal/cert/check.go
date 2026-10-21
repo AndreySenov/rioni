@@ -11,7 +11,7 @@ import (
 	"github.com/AndreySenov/rioni/internal/cfg"
 )
 
-func Check(tls cfg.Tls) error {
+func Check(tls cfg.TLS) error {
 	_, certErr := os.Stat(tls.CertFile)
 	_, keyErr := os.Stat(tls.KeyFile)
 

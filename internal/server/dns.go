@@ -25,7 +25,7 @@ const (
 	dnsComponentName = "dns-server"
 )
 
-func NewDNSServer(baseLogger *slog.Logger, config cfg.Dns, relay *relay.Relay) *DNSServer {
+func NewDNSServer(baseLogger *slog.Logger, config cfg.DNS, relay *relay.Relay) *DNSServer {
 	srv := &DNSServer{
 		logger: baseLogger.With(logx.ComponentKey, dnsComponentName),
 		relay:  relay,
@@ -91,7 +91,7 @@ func serveDNS(ctx context.Context, srv *dns.Server) error {
 func (s *DNSServer) handle(w dns.ResponseWriter, r *dns.Msg) {
 	response, err := s.relay.Exchange(context.Background(), r)
 	if err != nil {
-		logx.ErrorForDnsRequest(s.logger, w, "failed to query upstream",
+		logx.ErrorForDNSRequest(s.logger, w, "failed to query upstream",
 			"error", err,
 		)
 		handleFailed(w, r)
@@ -99,7 +99,7 @@ func (s *DNSServer) handle(w dns.ResponseWriter, r *dns.Msg) {
 	}
 
 	if err = w.WriteMsg(response); err != nil {
-		logx.ErrorForDnsRequest(s.logger, w, "failed to write DNS response",
+		logx.ErrorForDNSRequest(s.logger, w, "failed to write DNS response",
 			"error", err,
 		)
 		return

@@ -11,13 +11,13 @@ import (
 func NewLog(format string, app string, appVersion string) *slog.Logger {
 	switch format {
 	case "json":
-		return NewJsonLog(app, appVersion)
+		return NewJSONLog(app, appVersion)
 	default:
 		return NewTextLog(app, appVersion)
 	}
 }
 
-func NewJsonLog(app string, appVersion string) *slog.Logger {
+func NewJSONLog(app string, appVersion string) *slog.Logger {
 	handler := slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelDebug})
 	return newLog(handler, app, appVersion)
 }

@@ -5,6 +5,7 @@ GO ?= go
 GIT ?= git
 GOLICENSES ?= go-licenses
 GORELEASER ?= goreleaser
+GOLANGCI_LINT ?= $(GO) run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.14.0
 BINARY_NAME := rioni
 BIN_PATH := bin
 CERT_PATH := cert
@@ -27,12 +28,16 @@ tidy:
 vet:
 	$(GO) vet ./...
 
+.PHONY: lint
+lint:
+	$(GOLANGCI_LINT) run ./...
+
 .PHONY: test
 test:
 	$(GO) test ./...
 
 .PHONY: check
-check: tidy vet test
+check: tidy vet lint test
 
 .PHONY: build
 build:

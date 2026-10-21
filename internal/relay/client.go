@@ -40,8 +40,8 @@ func (u *Client) Query(ctx context.Context, endpoint string, dnsMessage []byte) 
 		return nil, fmt.Errorf("error creating upstream request: %w", err)
 	}
 
-	req.Header.Set(httpx.HeaderContentType, httpx.ContentTypeApplicationDnsMessage)
-	req.Header.Set(httpx.HeaderAccept, httpx.ContentTypeApplicationDnsMessage)
+	req.Header.Set(httpx.HeaderContentType, httpx.ContentTypeApplicationDNSMessage)
+	req.Header.Set(httpx.HeaderAccept, httpx.ContentTypeApplicationDNSMessage)
 
 	resp, err := u.client.Do(req)
 	if err != nil {
@@ -51,7 +51,7 @@ func (u *Client) Query(ctx context.Context, endpoint string, dnsMessage []byte) 
 		_ = resp.Body.Close()
 	}()
 
-	if httpx.IsStatusNotOk(resp) {
+	if httpx.IsStatusNotOK(resp) {
 		return nil, fmt.Errorf("unexpected upstream response status code: %d", resp.StatusCode)
 	}
 
@@ -59,7 +59,7 @@ func (u *Client) Query(ctx context.Context, endpoint string, dnsMessage []byte) 
 	if err != nil {
 		return nil, fmt.Errorf("error parsing upstream response content type: %w", err)
 	}
-	if contentType != httpx.ContentTypeApplicationDnsMessage {
+	if contentType != httpx.ContentTypeApplicationDNSMessage {
 		return nil, fmt.Errorf("unexpected upstream response content type: %s", contentType)
 	}
 

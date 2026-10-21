@@ -14,7 +14,7 @@ func Check(config Config) error {
 	if len(relayConfig.Upstream) == 0 {
 		return errors.New("relay configuration error: at least one upstream DNS-over-HTTPS server must be configured")
 	}
-	if len(relayConfig.Client.Dns) == 0 {
+	if len(relayConfig.Client.DNS) == 0 {
 		return errors.New("relay client configuration error: at least one DNS server must be configured to resolve upstream domains")
 	}
 	if err := checkPositive("relay client", namedTimeout{"timeout", relayConfig.Client.Timeout}); err != nil {
@@ -24,7 +24,7 @@ func Check(config Config) error {
 		return fmt.Errorf("relay client configuration error: read-limit must be positive, got %d", relayConfig.Client.ReadLimit)
 	}
 
-	httpConfig := config.Rioni.Server.Http
+	httpConfig := config.Rioni.Server.HTTP
 	if httpConfig.Enable {
 		if httpConfig.Address == "" {
 			return errors.New("DNS-over-HTTPS server configuration error: listen address must be specified")
@@ -40,15 +40,15 @@ func Check(config Config) error {
 		); err != nil {
 			return err
 		}
-		if httpConfig.Tls.CertFile == "" {
+		if httpConfig.TLS.CertFile == "" {
 			return errors.New("DNS-over-HTTPS server TLS configuration error: certificate file path must be specified")
 		}
-		if httpConfig.Tls.KeyFile == "" {
+		if httpConfig.TLS.KeyFile == "" {
 			return errors.New("DNS-over-HTTPS server TLS configuration error: private key file path must be specified")
 		}
 	}
 
-	dnsConfig := config.Rioni.Server.Dns
+	dnsConfig := config.Rioni.Server.DNS
 	if dnsConfig.Enable {
 		if dnsConfig.Address == "" {
 			return errors.New("DNS server configuration error: listen address must be specified")

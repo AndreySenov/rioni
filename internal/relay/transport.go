@@ -15,7 +15,7 @@ import (
 )
 
 func NewTransport(config cfg.Client) *http.Transport {
-	dnsServers := normalizeDnsServers(config)
+	dnsServers := normalizeDNSServers(config)
 
 	resolver := &net.Resolver{
 		PreferGo: true,
@@ -104,11 +104,11 @@ func NewTransport(config cfg.Client) *http.Transport {
 	return transport
 }
 
-func normalizeDnsServers(config cfg.Client) []string {
+func normalizeDNSServers(config cfg.Client) []string {
 	const defaultPort = "53"
 
-	dnsServers := make([]string, 0, len(config.Dns))
-	for _, dnsServer := range config.Dns {
+	dnsServers := make([]string, 0, len(config.DNS))
+	for _, dnsServer := range config.DNS {
 		if dnsServer == "" {
 			continue
 		}

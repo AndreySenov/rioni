@@ -21,25 +21,25 @@ func TestReadEnv(t *testing.T) {
 
 	t.Run("non-empty env", func(t *testing.T) {
 		t.Setenv(EnvRioniRelayUpstream, "https://upstream-1.example,https://upstream-2.example")
-		t.Setenv(EnvRioniRelayClientDns, "1.1.1.1:53,8.8.8.8:53")
+		t.Setenv(EnvRioniRelayClientDNS, "1.1.1.1:53,8.8.8.8:53")
 		t.Setenv(EnvRioniRelayClientTimeout, "7s")
 		t.Setenv(EnvRioniRelayClientReadLimit, "2mb")
 
-		t.Setenv(EnvRioniServerHttpEnable, "false")
-		t.Setenv(EnvRioniServerHttpAddress, "127.0.0.1:8443")
-		t.Setenv(EnvRioniServerHttpReadHeaderTimeout, "6s")
-		t.Setenv(EnvRioniServerHttpReadTimeout, "11s")
-		t.Setenv(EnvRioniServerHttpReadLimit, "96kb")
-		t.Setenv(EnvRioniServerHttpWriteTimeout, "12s")
-		t.Setenv(EnvRioniServerHttpIdleTimeout, "33s")
-		t.Setenv(EnvRioniServerHttpTlsCertFile, "/tmp/cert.pem")
-		t.Setenv(EnvRioniServerHttpTlsKeyFile, "/tmp/key.pem")
-		t.Setenv(EnvRioniServerHttpTlsBuildSelfSigned, "false")
+		t.Setenv(EnvRioniServerHTTPEnable, "false")
+		t.Setenv(EnvRioniServerHTTPAddress, "127.0.0.1:8443")
+		t.Setenv(EnvRioniServerHTTPReadHeaderTimeout, "6s")
+		t.Setenv(EnvRioniServerHTTPReadTimeout, "11s")
+		t.Setenv(EnvRioniServerHTTPReadLimit, "96kb")
+		t.Setenv(EnvRioniServerHTTPWriteTimeout, "12s")
+		t.Setenv(EnvRioniServerHTTPIdleTimeout, "33s")
+		t.Setenv(EnvRioniServerHTTPTLSCertFile, "/tmp/cert.pem")
+		t.Setenv(EnvRioniServerHTTPTLSKeyFile, "/tmp/key.pem")
+		t.Setenv(EnvRioniServerHTTPTLSBuildSelfSigned, "false")
 
-		t.Setenv(EnvRioniServerDnsEnable, "false")
-		t.Setenv(EnvRioniServerDnsAddress, "127.0.0.1:1053")
-		t.Setenv(EnvRioniServerDnsReadTimeout, "3s")
-		t.Setenv(EnvRioniServerDnsWriteTimeout, "4s")
+		t.Setenv(EnvRioniServerDNSEnable, "false")
+		t.Setenv(EnvRioniServerDNSAddress, "127.0.0.1:1053")
+		t.Setenv(EnvRioniServerDNSReadTimeout, "3s")
+		t.Setenv(EnvRioniServerDNSWriteTimeout, "4s")
 		t.Setenv(EnvRioniLogFormat, "json")
 
 		cfg, err := ReadEnv()
@@ -47,11 +47,11 @@ func TestReadEnv(t *testing.T) {
 
 		relay := cfg.Rioni.Relay
 		require.Equal(t, []string{"https://upstream-1.example", "https://upstream-2.example"}, relay.Upstream)
-		require.Equal(t, []string{"1.1.1.1:53", "8.8.8.8:53"}, relay.Client.Dns)
+		require.Equal(t, []string{"1.1.1.1:53", "8.8.8.8:53"}, relay.Client.DNS)
 		require.Equal(t, 7*time.Second, relay.Client.Timeout)
 		require.Equal(t, 2*MB, relay.Client.ReadLimit)
 
-		http := cfg.Rioni.Server.Http
+		http := cfg.Rioni.Server.HTTP
 		require.False(t, http.Enable)
 		require.Equal(t, "127.0.0.1:8443", http.Address)
 		require.Equal(t, 6*time.Second, http.ReadHeaderTimeout)
@@ -59,11 +59,11 @@ func TestReadEnv(t *testing.T) {
 		require.Equal(t, 96*KB, http.ReadLimit)
 		require.Equal(t, 12*time.Second, http.WriteTimeout)
 		require.Equal(t, 33*time.Second, http.IdleTimeout)
-		require.Equal(t, "/tmp/cert.pem", http.Tls.CertFile)
-		require.Equal(t, "/tmp/key.pem", http.Tls.KeyFile)
-		require.False(t, http.Tls.BuildSelfSigned)
+		require.Equal(t, "/tmp/cert.pem", http.TLS.CertFile)
+		require.Equal(t, "/tmp/key.pem", http.TLS.KeyFile)
+		require.False(t, http.TLS.BuildSelfSigned)
 
-		dns := cfg.Rioni.Server.Dns
+		dns := cfg.Rioni.Server.DNS
 		require.False(t, dns.Enable)
 		require.Equal(t, "127.0.0.1:1053", dns.Address)
 		require.Equal(t, 3*time.Second, dns.ReadTimeout)
@@ -73,18 +73,18 @@ func TestReadEnv(t *testing.T) {
 	})
 
 	t.Run("empty variable is ignored", func(t *testing.T) {
-		t.Setenv(EnvRioniServerDnsAddress, "")
+		t.Setenv(EnvRioniServerDNSAddress, "")
 
 		cfg, err := ReadEnv()
 		require.NoError(t, err)
-		require.Equal(t, ":53", cfg.Rioni.Server.Dns.Address)
+		require.Equal(t, ":53", cfg.Rioni.Server.DNS.Address)
 	})
 
 	t.Run("invalid values", func(t *testing.T) {
 		for name, value := range map[string]string{
 			EnvRioniRelayClientTimeout:   "5x",
 			EnvRioniRelayClientReadLimit: "64k",
-			EnvRioniServerHttpEnable:     "ture",
+			EnvRioniServerHTTPEnable:     "ture",
 		} {
 			t.Run(name, func(t *testing.T) {
 				t.Setenv(name, value)
@@ -103,18 +103,18 @@ func TestReadEnvToTarget(t *testing.T) {
 	t.Setenv(EnvRioniRelayUpstream, "https://upstream-env.example")
 	t.Setenv(EnvRioniRelayClientTimeout, "8s")
 	t.Setenv(EnvRioniRelayClientReadLimit, "3mb")
-	t.Setenv(EnvRioniServerHttpEnable, "false")
-	t.Setenv(EnvRioniServerHttpAddress, "127.0.0.1:9443")
-	t.Setenv(EnvRioniServerHttpReadHeaderTimeout, "7s")
-	t.Setenv(EnvRioniServerHttpReadTimeout, "15s")
-	t.Setenv(EnvRioniServerHttpReadLimit, "128kb")
-	t.Setenv(EnvRioniServerHttpWriteTimeout, "13s")
-	t.Setenv(EnvRioniServerHttpIdleTimeout, "35s")
-	t.Setenv(EnvRioniServerHttpTlsBuildSelfSigned, "false")
-	t.Setenv(EnvRioniServerDnsEnable, "false")
-	t.Setenv(EnvRioniServerDnsAddress, "127.0.0.1:2053")
-	t.Setenv(EnvRioniServerDnsReadTimeout, "5s")
-	t.Setenv(EnvRioniServerDnsWriteTimeout, "6s")
+	t.Setenv(EnvRioniServerHTTPEnable, "false")
+	t.Setenv(EnvRioniServerHTTPAddress, "127.0.0.1:9443")
+	t.Setenv(EnvRioniServerHTTPReadHeaderTimeout, "7s")
+	t.Setenv(EnvRioniServerHTTPReadTimeout, "15s")
+	t.Setenv(EnvRioniServerHTTPReadLimit, "128kb")
+	t.Setenv(EnvRioniServerHTTPWriteTimeout, "13s")
+	t.Setenv(EnvRioniServerHTTPIdleTimeout, "35s")
+	t.Setenv(EnvRioniServerHTTPTLSBuildSelfSigned, "false")
+	t.Setenv(EnvRioniServerDNSEnable, "false")
+	t.Setenv(EnvRioniServerDNSAddress, "127.0.0.1:2053")
+	t.Setenv(EnvRioniServerDNSReadTimeout, "5s")
+	t.Setenv(EnvRioniServerDNSWriteTimeout, "6s")
 	t.Setenv(EnvRioniLogFormat, "json")
 
 	cfg, err = ReadEnvToTarget(cfg)
@@ -124,9 +124,9 @@ func TestReadEnvToTarget(t *testing.T) {
 	require.Equal(t, []string{"https://upstream-env.example"}, relay.Upstream)
 	require.Equal(t, 8*time.Second, relay.Client.Timeout)
 	require.Equal(t, 3*MB, relay.Client.ReadLimit)
-	require.Equal(t, []string{"8.8.8.8", "1.1.1.1"}, relay.Client.Dns, "not set in env, file value kept")
+	require.Equal(t, []string{"8.8.8.8", "1.1.1.1"}, relay.Client.DNS, "not set in env, file value kept")
 
-	http := cfg.Rioni.Server.Http
+	http := cfg.Rioni.Server.HTTP
 	require.False(t, http.Enable)
 	require.Equal(t, "127.0.0.1:9443", http.Address)
 	require.Equal(t, 7*time.Second, http.ReadHeaderTimeout)
@@ -134,11 +134,11 @@ func TestReadEnvToTarget(t *testing.T) {
 	require.Equal(t, 128*KB, http.ReadLimit)
 	require.Equal(t, 13*time.Second, http.WriteTimeout)
 	require.Equal(t, 35*time.Second, http.IdleTimeout)
-	require.Equal(t, "tls/rioni.crt", http.Tls.CertFile, "not set in env, file value kept")
-	require.Equal(t, "tls/rioni.key", http.Tls.KeyFile, "not set in env, file value kept")
-	require.False(t, http.Tls.BuildSelfSigned)
+	require.Equal(t, "tls/rioni.crt", http.TLS.CertFile, "not set in env, file value kept")
+	require.Equal(t, "tls/rioni.key", http.TLS.KeyFile, "not set in env, file value kept")
+	require.False(t, http.TLS.BuildSelfSigned)
 
-	dns := cfg.Rioni.Server.Dns
+	dns := cfg.Rioni.Server.DNS
 	require.False(t, dns.Enable)
 	require.Equal(t, "127.0.0.1:2053", dns.Address)
 	require.Equal(t, 5*time.Second, dns.ReadTimeout)
@@ -188,9 +188,9 @@ rioni:
 	require.Equal(t, []string{"https://upstream-file.example"}, relay.Upstream)
 	require.Equal(t, 9*time.Second, relay.Client.Timeout)
 	require.Equal(t, 2*MB, relay.Client.ReadLimit)
-	require.Equal(t, []string{"9.9.9.9"}, relay.Client.Dns)
+	require.Equal(t, []string{"9.9.9.9"}, relay.Client.DNS)
 
-	http := cfg.Rioni.Server.Http
+	http := cfg.Rioni.Server.HTTP
 	require.False(t, http.Enable)
 	require.Equal(t, "127.0.0.1:18444", http.Address)
 	require.Equal(t, 3*time.Second, http.ReadHeaderTimeout)
@@ -198,11 +198,11 @@ rioni:
 	require.Equal(t, 32*KB, http.ReadLimit)
 	require.Equal(t, 6*time.Second, http.WriteTimeout)
 	require.Equal(t, 30*time.Second, http.IdleTimeout, "missing in file, default expected")
-	require.Equal(t, "tls/file.crt", http.Tls.CertFile)
-	require.Equal(t, "tls/file.key", http.Tls.KeyFile)
-	require.False(t, http.Tls.BuildSelfSigned)
+	require.Equal(t, "tls/file.crt", http.TLS.CertFile)
+	require.Equal(t, "tls/file.key", http.TLS.KeyFile)
+	require.False(t, http.TLS.BuildSelfSigned)
 
-	dns := cfg.Rioni.Server.Dns
+	dns := cfg.Rioni.Server.DNS
 	require.False(t, dns.Enable)
 	require.Equal(t, "127.0.0.1:15400", dns.Address)
 	require.Equal(t, time.Second, dns.ReadTimeout)
@@ -219,7 +219,7 @@ rioni:
       address: 127.0.0.1:15400
       read-timeout: 1s
 `)
-	t.Setenv(EnvRioniServerDnsAddress, "127.0.0.1:2053")
+	t.Setenv(EnvRioniServerDNSAddress, "127.0.0.1:2053")
 
 	cfg, err := ReadFile(path)
 	require.NoError(t, err)
@@ -227,7 +227,7 @@ rioni:
 	cfg, err = ReadEnvToTarget(cfg)
 	require.NoError(t, err)
 
-	dns := cfg.Rioni.Server.Dns
+	dns := cfg.Rioni.Server.DNS
 	require.Equal(t, "127.0.0.1:2053", dns.Address, "environment overrides file")
 	require.Equal(t, time.Second, dns.ReadTimeout, "file value kept")
 	require.Equal(t, 2*time.Second, dns.WriteTimeout, "default for missing value")
@@ -241,9 +241,9 @@ func TestReadFile(t *testing.T) {
 
 		expected := Default()
 		expected.Rioni.Relay.Upstream = []string{"https://dns.google/dns-query", "https://cloudflare-dns.com/dns-query"}
-		expected.Rioni.Relay.Client.Dns = []string{"8.8.8.8", "1.1.1.1"}
-		expected.Rioni.Server.Http.Tls.CertFile = "tls/rioni.crt"
-		expected.Rioni.Server.Http.Tls.KeyFile = "tls/rioni.key"
+		expected.Rioni.Relay.Client.DNS = []string{"8.8.8.8", "1.1.1.1"}
+		expected.Rioni.Server.HTTP.TLS.CertFile = "tls/rioni.crt"
+		expected.Rioni.Server.HTTP.TLS.KeyFile = "tls/rioni.key"
 		require.Equal(t, expected, cfg)
 	})
 

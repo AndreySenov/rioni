@@ -19,7 +19,7 @@ import (
 	"github.com/AndreySenov/rioni/internal/cfg"
 )
 
-func Build(tls cfg.Tls) error {
+func Build(tls cfg.TLS) error {
 	privateKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		return err

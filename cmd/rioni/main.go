@@ -54,14 +54,14 @@ func main() {
 	logger.Info("starting Rioni")
 
 	serverConfig := config.Rioni.Server
-	anyServerEnabled := serverConfig.Http.Enable || serverConfig.Dns.Enable
+	anyServerEnabled := serverConfig.HTTP.Enable || serverConfig.DNS.Enable
 	if !anyServerEnabled {
 		logger.Error("no servers are enabled, shutting down")
 		os.Exit(1)
 	}
 
-	if serverConfig.Http.Enable {
-		if err := cert.Check(serverConfig.Http.Tls); err != nil {
+	if serverConfig.HTTP.Enable {
+		if err := cert.Check(serverConfig.HTTP.TLS); err != nil {
 			logger.Error("TLS certificate error, shutting down", "error", err)
 			os.Exit(1)
 		}
@@ -86,7 +86,7 @@ func run(logger, baseLogger *slog.Logger, config cfg.Rioni) error {
 	dnsRelay := relay.NewRelay(config)
 	g, gctx := errgroup.WithContext(ctx)
 
-	if httpConfig := config.Server.Http; httpConfig.Enable {
+	if httpConfig := config.Server.HTTP; httpConfig.Enable {
 		dohServer := server.NewDOHServer(baseLogger, httpConfig, dnsRelay)
 		g.Go(func() error {
 			logger.Info("starting DNS-over-HTTPS server", "address", httpConfig.Address)
@@ -97,7 +97,7 @@ func run(logger, baseLogger *slog.Logger, config cfg.Rioni) error {
 		})
 	}
 
-	if dnsConfig := config.Server.Dns; dnsConfig.Enable {
+	if dnsConfig := config.Server.DNS; dnsConfig.Enable {
 		dnsServer := server.NewDNSServer(baseLogger, dnsConfig, dnsRelay)
 		g.Go(func() error {
 			logger.Info("starting DNS server", "address", dnsConfig.Address)

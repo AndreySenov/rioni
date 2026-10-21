@@ -34,12 +34,12 @@ const (
 	dohURI           = "/dns-query"
 )
 
-func NewDOHServer(baseLogger *slog.Logger, config cfg.Http, relay *relay.Relay) *DOHServer {
+func NewDOHServer(baseLogger *slog.Logger, config cfg.HTTP, relay *relay.Relay) *DOHServer {
 	srv := &DOHServer{
 		logger:    baseLogger.With(logx.ComponentKey, dohComponentName),
 		readLimit: int64(config.ReadLimit),
-		certFile:  config.Tls.CertFile,
-		keyFile:   config.Tls.KeyFile,
+		certFile:  config.TLS.CertFile,
+		keyFile:   config.TLS.KeyFile,
 		relay:     relay,
 	}
 
@@ -99,7 +99,7 @@ func (s *DOHServer) handle(w http.ResponseWriter, r *http.Request) {
 	case http.MethodGet:
 		s.handleGet(w, r)
 	default:
-		logx.WarnForHttpRequest(s.logger, r, "unsupported method")
+		logx.WarnForHTTPRequest(s.logger, r, "unsupported method")
 		w.Header().Set(httpx.HeaderAllow, http.MethodGet+", "+http.MethodPost)
 		httpx.ErrorMethodNotAllowed(w)
 	}
@@ -110,16 +110,16 @@ func (s *DOHServer) handlePost(w http.ResponseWriter, r *http.Request) {
 		_ = r.Body.Close()
 	}()
 
-	if accept := r.Header.Get(httpx.HeaderAccept); accept != httpx.ContentTypeApplicationDnsMessage {
-		logx.WarnForHttpRequest(s.logger, r, "unsupported accept header",
+	if accept := r.Header.Get(httpx.HeaderAccept); accept != httpx.ContentTypeApplicationDNSMessage {
+		logx.WarnForHTTPRequest(s.logger, r, "unsupported accept header",
 			"accept", accept,
 		)
 		httpx.ErrorNotAcceptable(w)
 		return
 	}
 
-	if contentType := r.Header.Get(httpx.HeaderContentType); contentType != httpx.ContentTypeApplicationDnsMessage {
-		logx.WarnForHttpRequest(s.logger, r, "unsupported content type",
+	if contentType := r.Header.Get(httpx.HeaderContentType); contentType != httpx.ContentTypeApplicationDNSMessage {
+		logx.WarnForHTTPRequest(s.logger, r, "unsupported content type",
 			"content_type", contentType,
 		)
 		httpx.ErrorUnsupportedMediaType(w)
@@ -129,13 +129,13 @@ func (s *DOHServer) handlePost(w http.ResponseWriter, r *http.Request) {
 	contentLength := r.ContentLength
 
 	if contentLength == 0 {
-		logx.WarnForHttpRequest(s.logger, r, "request body is empty")
+		logx.WarnForHTTPRequest(s.logger, r, "request body is empty")
 		httpx.ErrorLengthRequired(w)
 		return
 	}
 
 	if contentLength > s.readLimit {
-		logx.WarnForHttpRequest(s.logger, r, "request body is too large",
+		logx.WarnForHTTPRequest(s.logger, r, "request body is too large",
 			"content_length", contentLength,
 			"read_limit", s.readLimit,
 		)
@@ -149,7 +149,7 @@ func (s *DOHServer) handlePost(w http.ResponseWriter, r *http.Request) {
 
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, contentLength+1))
 	if err != nil {
-		logx.WarnForHttpRequest(s.logger, r, "failed to read request body",
+		logx.WarnForHTTPRequest(s.logger, r, "failed to read request body",
 			"error", err,
 		)
 		httpx.ErrorBadRequest(w)
@@ -157,7 +157,7 @@ func (s *DOHServer) handlePost(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if int64(len(body)) > contentLength {
-		logx.WarnForHttpRequest(s.logger, r, "request body is too large",
+		logx.WarnForHTTPRequest(s.logger, r, "request body is too large",
 			"content_length", contentLength,
 			"read_limit", s.readLimit,
 		)
@@ -171,14 +171,14 @@ func (s *DOHServer) handlePost(w http.ResponseWriter, r *http.Request) {
 func (s *DOHServer) handleGet(w http.ResponseWriter, r *http.Request) {
 	dnsParam := r.URL.Query().Get("dns")
 	if dnsParam == "" {
-		logx.WarnForHttpRequest(s.logger, r, "missing dns query parameter")
+		logx.WarnForHTTPRequest(s.logger, r, "missing dns query parameter")
 		httpx.ErrorBadRequest(w)
 		return
 	}
 
 	dnsMessage, err := base64.RawURLEncoding.DecodeString(dnsParam)
 	if err != nil {
-		logx.WarnForHttpRequest(s.logger, r, "failed to decode DNS message",
+		logx.WarnForHTTPRequest(s.logger, r, "failed to decode DNS message",
 			"error", err,
 		)
 		httpx.ErrorBadRequest(w)
@@ -192,7 +192,7 @@ func (s *DOHServer) exchange(dnsMessage []byte, w http.ResponseWriter, r *http.R
 	query := new(dns.Msg)
 	unpackErr := query.Unpack(dnsMessage)
 	if unpackErr != nil {
-		logx.WarnForHttpRequest(s.logger, r, "failed to decode DNS message",
+		logx.WarnForHTTPRequest(s.logger, r, "failed to decode DNS message",
 			"error", unpackErr,
 		)
 		httpx.ErrorBadRequest(w)
@@ -201,7 +201,7 @@ func (s *DOHServer) exchange(dnsMessage []byte, w http.ResponseWriter, r *http.R
 
 	resp, err := s.relay.Exchange(r.Context(), query)
 	if err != nil {
-		logx.ErrorForHttpRequest(s.logger, r, "failed to relay DNS message",
+		logx.ErrorForHTTPRequest(s.logger, r, "failed to relay DNS message",
 			"error", err,
 		)
 		httpx.ErrorBadGateway(w)
@@ -210,19 +210,19 @@ func (s *DOHServer) exchange(dnsMessage []byte, w http.ResponseWriter, r *http.R
 
 	bytes, err := resp.Pack()
 	if err != nil {
-		logx.ErrorForHttpRequest(s.logger, r, "failed to pack DNS response",
+		logx.ErrorForHTTPRequest(s.logger, r, "failed to pack DNS response",
 			"error", err,
 		)
 		httpx.ErrorInternalServerError(w)
 		return
 	}
 
-	w.Header().Set(httpx.HeaderContentType, httpx.ContentTypeApplicationDnsMessage)
+	w.Header().Set(httpx.HeaderContentType, httpx.ContentTypeApplicationDNSMessage)
 	w.WriteHeader(http.StatusOK)
 
 	_, err = w.Write(bytes)
 	if err != nil {
-		logx.ErrorForHttpRequest(s.logger, r, "failed to write response",
+		logx.ErrorForHTTPRequest(s.logger, r, "failed to write response",
 			"error", err,
 		)
 	}

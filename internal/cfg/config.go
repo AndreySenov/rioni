@@ -25,15 +25,15 @@ type Relay struct {
 type Client struct {
 	Timeout   time.Duration `yaml:"timeout" env:"TIMEOUT"`
 	ReadLimit Size          `yaml:"read-limit" env:"READ_LIMIT"`
-	Dns       []string      `yaml:"dns" env:"DNS" envSeparator:","`
+	DNS       []string      `yaml:"dns" env:"DNS" envSeparator:","`
 }
 
 type Server struct {
-	Http Http `yaml:"http" envPrefix:"HTTP_"`
-	Dns  Dns  `yaml:"dns" envPrefix:"DNS_"`
+	HTTP HTTP `yaml:"http" envPrefix:"HTTP_"`
+	DNS  DNS  `yaml:"dns" envPrefix:"DNS_"`
 }
 
-type Http struct {
+type HTTP struct {
 	Enable            bool          `yaml:"enable" env:"ENABLE"`
 	Address           string        `yaml:"address" env:"ADDRESS"`
 	ReadHeaderTimeout time.Duration `yaml:"read-header-timeout" env:"READ_HEADER_TIMEOUT"`
@@ -41,16 +41,16 @@ type Http struct {
 	ReadLimit         Size          `yaml:"read-limit" env:"READ_LIMIT"`
 	WriteTimeout      time.Duration `yaml:"write-timeout" env:"WRITE_TIMEOUT"`
 	IdleTimeout       time.Duration `yaml:"idle-timeout" env:"IDLE_TIMEOUT"`
-	Tls               Tls           `yaml:"tls" envPrefix:"TLS_"`
+	TLS               TLS           `yaml:"tls" envPrefix:"TLS_"`
 }
 
-type Tls struct {
+type TLS struct {
 	CertFile        string `yaml:"cert-file" env:"CERT_FILE"`
 	KeyFile         string `yaml:"key-file" env:"KEY_FILE"`
 	BuildSelfSigned bool   `yaml:"build-self-signed" env:"BUILD_SELF_SIGNED"`
 }
 
-type Dns struct {
+type DNS struct {
 	Enable       bool          `yaml:"enable" env:"ENABLE"`
 	Address      string        `yaml:"address" env:"ADDRESS"`
 	ReadTimeout  time.Duration `yaml:"read-timeout" env:"READ_TIMEOUT"`
@@ -71,7 +71,7 @@ func Default() Config {
 				},
 			},
 			Server: Server{
-				Http: Http{
+				HTTP: HTTP{
 					Enable:            true,
 					Address:           ":443",
 					ReadHeaderTimeout: 5 * time.Second,
@@ -79,11 +79,11 @@ func Default() Config {
 					ReadLimit:         64 * KB,
 					WriteTimeout:      10 * time.Second,
 					IdleTimeout:       30 * time.Second,
-					Tls: Tls{
+					TLS: TLS{
 						BuildSelfSigned: true,
 					},
 				},
-				Dns: Dns{
+				DNS: DNS{
 					Enable:       true,
 					Address:      ":53",
 					ReadTimeout:  2 * time.Second,
