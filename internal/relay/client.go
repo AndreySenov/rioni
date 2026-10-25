@@ -17,20 +17,20 @@ import (
 
 type Client struct {
 	readLimit int64
-	client    *http.Client
+	http      *http.Client
 }
 
 func NewClient(config cfg.Rioni) *Client {
 	return &Client{
 		readLimit: int64(config.Relay.Client.ReadLimit),
-		client: &http.Client{
+		http: &http.Client{
 			Transport: NewTransport(config.Relay.Client),
 			Timeout:   config.Relay.Client.Timeout,
 		},
 	}
 }
 
-func (u *Client) Query(ctx context.Context, endpoint string, dnsMessage []byte) ([]byte, error) {
+func (c *Client) Query(ctx context.Context, endpoint string, dnsMessage []byte) ([]byte, error) {
 	if len(dnsMessage) == 0 {
 		return nil, errors.New("dns message is empty")
 	}
@@ -43,7 +43,7 @@ func (u *Client) Query(ctx context.Context, endpoint string, dnsMessage []byte) 
 	req.Header.Set(httpx.HeaderContentType, httpx.ContentTypeApplicationDNSMessage)
 	req.Header.Set(httpx.HeaderAccept, httpx.ContentTypeApplicationDNSMessage)
 
-	resp, err := u.client.Do(req)
+	resp, err := c.http.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("error sending upstream request: %w", err)
 	}
@@ -63,25 +63,19 @@ func (u *Client) Query(ctx context.Context, endpoint string, dnsMessage []byte) 
 		return nil, fmt.Errorf("unexpected upstream response content type: %s", contentType)
 	}
 
-	contentLength := resp.ContentLength
-	if contentLength == 0 {
-		return nil, errors.New("upstream response body is empty")
-	}
-	if contentLength > u.readLimit {
-		return nil, fmt.Errorf("upstream response body size %d exceeds read limit %d", contentLength, u.readLimit)
+	if resp.ContentLength > c.readLimit {
+		return nil, fmt.Errorf("upstream response body size %d exceeds read limit %d", resp.ContentLength, c.readLimit)
 	}
 
-	if contentLength == -1 {
-		contentLength = u.readLimit
-	}
-
-	body, err := io.ReadAll(io.LimitReader(resp.Body, contentLength+1))
+	body, err := io.ReadAll(io.LimitReader(resp.Body, c.readLimit+1))
 	if err != nil {
 		return nil, fmt.Errorf("error reading upstream response body: %w", err)
 	}
-
-	if int64(len(body)) > contentLength {
-		return nil, fmt.Errorf("upstream response too large (>%d bytes)", contentLength)
+	if int64(len(body)) > c.readLimit {
+		return nil, fmt.Errorf("upstream response body exceeds read limit %d", c.readLimit)
+	}
+	if len(body) == 0 {
+		return nil, errors.New("upstream response body is empty")
 	}
 
 	return body, nil

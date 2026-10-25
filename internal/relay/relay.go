@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/AndreySenov/rioni/internal/cfg"
@@ -28,7 +29,7 @@ type queryResult struct {
 func NewRelay(config cfg.Rioni) *Relay {
 	return &Relay{
 		client:   NewClient(config),
-		upstream: append([]string(nil), config.Relay.Upstream...),
+		upstream: slices.Clone(config.Relay.Upstream),
 		timeout:  config.Relay.Client.Timeout,
 	}
 }
@@ -41,73 +42,54 @@ func (r *Relay) Exchange(ctx context.Context, query *dns.Msg) (*dns.Msg, error) 
 		return nil, errors.New("query is a response")
 	}
 
-	var cancel context.CancelFunc
-	if r.timeout > 0 {
-		ctx, cancel = context.WithTimeout(ctx, r.timeout)
-	} else {
-		ctx, cancel = context.WithCancel(ctx)
+	dnsMessage, err := query.Pack()
+	if err != nil {
+		return nil, fmt.Errorf("failed to pack query: %w", err)
 	}
+
+	ctx, cancel := context.WithTimeout(ctx, r.timeout)
 	defer cancel()
 
-	results, err := r.query(ctx, query)
-	if err != nil {
-		return nil, fmt.Errorf("query failed: %w", err)
+	results := make(chan queryResult, len(r.upstream))
+	for _, endpoint := range r.upstream {
+		go func() {
+			response, err := r.exchangeWith(ctx, endpoint, dnsMessage, query.Id)
+			results <- queryResult{endpoint: endpoint, response: response, err: err}
+		}()
 	}
 
 	var errs []error
-	for i := 0; i < len(r.upstream); i++ {
+	for range len(r.upstream) {
 		select {
 		case <-ctx.Done():
 			return nil, fmt.Errorf("exchange canceled: %w", ctx.Err())
-		case r := <-results:
-			if r.err == nil {
-				cancel()
-				return r.response, nil
+		case res := <-results:
+			if res.err == nil {
+				return res.response, nil
 			}
-			errs = append(errs, fmt.Errorf("error querying upstream %s: %w", r.endpoint, r.err))
+			errs = append(errs, fmt.Errorf("error querying upstream %s: %w", res.endpoint, res.err))
 		}
 	}
 
 	return nil, fmt.Errorf("upstream queries failed: %w", errors.Join(errs...))
 }
 
-func (r *Relay) query(ctx context.Context, query *dns.Msg) (chan queryResult, error) {
-	bytes, packErr := query.Pack()
-	if packErr != nil {
-		return nil, packErr
+func (r *Relay) exchangeWith(ctx context.Context, endpoint string, dnsMessage []byte, id uint16) (*dns.Msg, error) {
+	body, err := r.client.Query(ctx, endpoint, dnsMessage)
+	if err != nil {
+		return nil, err
 	}
 
-	results := make(chan queryResult, len(r.upstream))
-
-	for _, u := range r.upstream {
-		endpoint := u
-		go func() {
-			res, err := r.client.Query(ctx, endpoint, bytes)
-			if err != nil {
-				results <- queryResult{endpoint: endpoint, err: err}
-				return
-			}
-
-			response := new(dns.Msg)
-			err = response.Unpack(res)
-			if err != nil {
-				results <- queryResult{endpoint: endpoint, err: err}
-				return
-			}
-
-			if !response.Response {
-				results <- queryResult{endpoint: endpoint, err: errors.New("upstream returned query instead of answer")}
-				return
-			}
-
-			if response.Id != query.Id {
-				results <- queryResult{endpoint: endpoint, err: errors.New("upstream answer id mismatch")}
-				return
-			}
-
-			results <- queryResult{endpoint: endpoint, response: response, err: nil}
-		}()
+	response := new(dns.Msg)
+	if err := response.Unpack(body); err != nil {
+		return nil, err
+	}
+	if !response.Response {
+		return nil, errors.New("upstream returned query instead of answer")
+	}
+	if response.Id != id {
+		return nil, errors.New("upstream answer id mismatch")
 	}
 
-	return results, nil
+	return response, nil
 }
