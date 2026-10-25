@@ -5,8 +5,10 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"os"
 	"os/signal"
@@ -23,7 +25,7 @@ import (
 
 func main() {
 	versionFlag := flag.Bool("version", false, "print version and exit")
-	flag.String("config", "", "path to config file")
+	configFlag := flag.String("config", "", "path to config file")
 	flag.Parse()
 
 	version := readVersion()
@@ -32,9 +34,7 @@ func main() {
 		os.Exit(0)
 	}
 
-	configFlag := flag.Lookup("config")
-
-	config, err := readConfig(configFlag)
+	config, err := readConfig(*configFlag)
 	if err != nil {
 		_, _ = fmt.Fprintf(os.Stderr, "failed to read config, shutting down: %v\n", err)
 		os.Exit(1)
@@ -61,7 +61,7 @@ func main() {
 	}
 
 	if serverConfig.HTTP.Enable {
-		if err := cert.Check(serverConfig.HTTP.TLS); err != nil {
+		if err := cert.Check(logger, serverConfig.HTTP.TLS); err != nil {
 			logger.Error("TLS certificate error, shutting down", "error", err)
 			os.Exit(1)
 		}
@@ -120,16 +120,14 @@ func readVersion() string {
 	return "unknown"
 }
 
-func readConfig(configFlag *flag.Flag) (cfg.Config, error) {
+func readConfig(configFlag string) (cfg.Config, error) {
 	path, ok := os.LookupEnv(cfg.EnvRioniConfigFile)
 	if ok && path == "" {
 		_, _ = fmt.Fprintf(os.Stderr, "warning: environment variable %s is set but empty, ignored\n", cfg.EnvRioniConfigFile)
 	}
 
 	if path == "" {
-		if configFlag != nil {
-			path = configFlag.Value.String()
-		}
+		path = configFlag
 	}
 
 	if path == "" {
@@ -138,7 +136,7 @@ func readConfig(configFlag *flag.Flag) (cfg.Config, error) {
 
 	config, err := cfg.ReadFile(path)
 	if err != nil {
-		if os.IsNotExist(err) {
+		if errors.Is(err, fs.ErrNotExist) {
 			_, _ = fmt.Fprintf(os.Stderr, "warning: config file %s does not exist\n", path)
 			return cfg.ReadEnv()
 		}

@@ -4,6 +4,7 @@
 package cfg
 
 import (
+	"fmt"
 	"os"
 
 	"github.com/a8m/envsubst"
@@ -17,8 +18,7 @@ func ReadEnv() (Config, error) {
 
 func ReadEnvToTarget(target Config) (Config, error) {
 	if err := env.Parse(&target); err != nil {
-		var zero Config
-		return zero, err
+		return Config{}, err
 	}
 
 	return target, nil
@@ -32,12 +32,12 @@ func ReadFile(path string) (Config, error) {
 
 	substituted, err := envsubst.Bytes(b)
 	if err != nil {
-		return Config{}, err
+		return Config{}, fmt.Errorf("failed to substitute environment variables in %s: %w", path, err)
 	}
 
 	config := Default()
 	if err := yaml.Unmarshal(substituted, &config); err != nil {
-		return Config{}, err
+		return Config{}, fmt.Errorf("failed to parse %s: %w", path, err)
 	}
 
 	return config, nil
