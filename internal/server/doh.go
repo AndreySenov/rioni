@@ -110,11 +110,7 @@ func (s *DOHServer) handlePost(w http.ResponseWriter, r *http.Request) {
 		_ = r.Body.Close()
 	}()
 
-	if accept := r.Header.Get(httpx.HeaderAccept); accept != httpx.ContentTypeApplicationDNSMessage {
-		logx.WarnForHTTPRequest(s.logger, r, "unsupported accept header",
-			"accept", accept,
-		)
-		httpx.ErrorNotAcceptable(w)
+	if !s.checkAccept(w, r) {
 		return
 	}
 
@@ -169,6 +165,10 @@ func (s *DOHServer) handlePost(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *DOHServer) handleGet(w http.ResponseWriter, r *http.Request) {
+	if !s.checkAccept(w, r) {
+		return
+	}
+
 	dnsParam := r.URL.Query().Get("dns")
 	if dnsParam == "" {
 		logx.WarnForHTTPRequest(s.logger, r, "missing dns query parameter")
@@ -186,6 +186,18 @@ func (s *DOHServer) handleGet(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.exchange(dnsMessage, w, r)
+}
+
+func (s *DOHServer) checkAccept(w http.ResponseWriter, r *http.Request) bool {
+	if httpx.AcceptsMediaType(r, httpx.ContentTypeApplicationDNSMessage) {
+		return true
+	}
+
+	logx.WarnForHTTPRequest(s.logger, r, "unsupported accept header",
+		"accept", r.Header.Values(httpx.HeaderAccept),
+	)
+	httpx.ErrorNotAcceptable(w)
+	return false
 }
 
 func (s *DOHServer) exchange(dnsMessage []byte, w http.ResponseWriter, r *http.Request) {
