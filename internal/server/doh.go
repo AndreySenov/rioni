@@ -139,25 +139,22 @@ func (s *DOHServer) handlePost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if contentLength == -1 {
-		contentLength = s.readLimit
-	}
-
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, contentLength+1))
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, s.readLimit))
 	if err != nil {
+		var maxBytesErr *http.MaxBytesError
+		if errors.As(err, &maxBytesErr) {
+			logx.WarnForHTTPRequest(s.logger, r, "request body is too large",
+				"content_length", contentLength,
+				"read_limit", s.readLimit,
+			)
+			httpx.ErrorRequestEntityTooLarge(w)
+			return
+		}
+
 		logx.WarnForHTTPRequest(s.logger, r, "failed to read request body",
 			"error", err,
 		)
 		httpx.ErrorBadRequest(w)
-		return
-	}
-
-	if int64(len(body)) > contentLength {
-		logx.WarnForHTTPRequest(s.logger, r, "request body is too large",
-			"content_length", contentLength,
-			"read_limit", s.readLimit,
-		)
-		httpx.ErrorRequestEntityTooLarge(w)
 		return
 	}
 
