@@ -13,7 +13,6 @@ import (
 const (
 	ContentTypeApplicationDNSMessage = "application/dns-message"
 	HeaderAccept                     = "Accept"
-	HeaderAllow                      = "Allow"
 	HeaderContentType                = "Content-Type"
 )
 
@@ -27,6 +26,10 @@ func IsStatusNotOK(response *http.Response) bool {
 
 func GetResponseContentType(response *http.Response) (mediaType string, params map[string]string, err error) {
 	return mime.ParseMediaType(response.Header.Get(HeaderContentType))
+}
+
+func GetRequestContentType(request *http.Request) (mediaType string, params map[string]string, err error) {
+	return mime.ParseMediaType(request.Header.Get(HeaderContentType))
 }
 
 func AcceptsMediaType(request *http.Request, mediaType string) bool {

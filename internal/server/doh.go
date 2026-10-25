@@ -44,7 +44,8 @@ func NewDOHServer(baseLogger *slog.Logger, config cfg.HTTP, relay *relay.Relay) 
 	}
 
 	mux := http.NewServeMux()
-	mux.HandleFunc(dohURI, srv.handle)
+	mux.HandleFunc(http.MethodGet+" "+dohURI, srv.handleGet)
+	mux.HandleFunc(http.MethodPost+" "+dohURI, srv.handlePost)
 
 	srv.http = &http.Server{
 		Addr:    config.Address,
@@ -92,31 +93,14 @@ func (s *DOHServer) Run(ctx context.Context) error {
 	return nil
 }
 
-func (s *DOHServer) handle(w http.ResponseWriter, r *http.Request) {
-	switch r.Method {
-	case http.MethodPost:
-		s.handlePost(w, r)
-	case http.MethodGet:
-		s.handleGet(w, r)
-	default:
-		logx.WarnForHTTPRequest(s.logger, r, "unsupported method")
-		w.Header().Set(httpx.HeaderAllow, http.MethodGet+", "+http.MethodPost)
-		httpx.ErrorMethodNotAllowed(w)
-	}
-}
-
 func (s *DOHServer) handlePost(w http.ResponseWriter, r *http.Request) {
-	defer func() {
-		_ = r.Body.Close()
-	}()
-
 	if !s.checkAccept(w, r) {
 		return
 	}
 
-	if contentType := r.Header.Get(httpx.HeaderContentType); contentType != httpx.ContentTypeApplicationDNSMessage {
+	if contentType, _, err := httpx.GetRequestContentType(r); err != nil || contentType != httpx.ContentTypeApplicationDNSMessage {
 		logx.WarnForHTTPRequest(s.logger, r, "unsupported content type",
-			"content_type", contentType,
+			"content_type", r.Header.Get(httpx.HeaderContentType),
 		)
 		httpx.ErrorUnsupportedMediaType(w)
 		return
@@ -126,7 +110,7 @@ func (s *DOHServer) handlePost(w http.ResponseWriter, r *http.Request) {
 
 	if contentLength == 0 {
 		logx.WarnForHTTPRequest(s.logger, r, "request body is empty")
-		httpx.ErrorLengthRequired(w)
+		httpx.ErrorBadRequest(w)
 		return
 	}
 
@@ -208,6 +192,18 @@ func (s *DOHServer) exchange(dnsMessage []byte, w http.ResponseWriter, r *http.R
 		return
 	}
 
+	if query.Response {
+		logx.WarnForHTTPRequest(s.logger, r, "DNS message is a response, not a query")
+		httpx.ErrorBadRequest(w)
+		return
+	}
+
+	if len(query.Question) == 0 {
+		logx.WarnForHTTPRequest(s.logger, r, "DNS message has no questions")
+		httpx.ErrorBadRequest(w)
+		return
+	}
+
 	resp, err := s.relay.Exchange(r.Context(), query)
 	if err != nil {
 		logx.ErrorForHTTPRequest(s.logger, r, "failed to relay DNS message",
@@ -227,7 +223,6 @@ func (s *DOHServer) exchange(dnsMessage []byte, w http.ResponseWriter, r *http.R
 	}
 
 	w.Header().Set(httpx.HeaderContentType, httpx.ContentTypeApplicationDNSMessage)
-	w.WriteHeader(http.StatusOK)
 
 	_, err = w.Write(bytes)
 	if err != nil {

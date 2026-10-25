@@ -9,16 +9,8 @@ func ErrorBadRequest(w http.ResponseWriter) {
 	http.Error(w, "Bad Request", http.StatusBadRequest)
 }
 
-func ErrorMethodNotAllowed(w http.ResponseWriter) {
-	http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
-}
-
 func ErrorNotAcceptable(w http.ResponseWriter) {
 	http.Error(w, "Not Acceptable", http.StatusNotAcceptable)
-}
-
-func ErrorLengthRequired(w http.ResponseWriter) {
-	http.Error(w, "Length Required", http.StatusLengthRequired)
 }
 
 func ErrorRequestEntityTooLarge(w http.ResponseWriter) {
