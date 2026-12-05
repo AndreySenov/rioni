@@ -102,6 +102,13 @@ func TestCheck(t *testing.T) {
 		require.EqualError(t, err, "relay client configuration error: timeout must be positive, got 0s")
 	})
 
+	t.Run("client DNS timeout must be positive", func(t *testing.T) {
+		config := createConfig()
+		config.Rioni.Relay.Client.DNSTimeout = 0
+		err := cfg.Check(config)
+		require.EqualError(t, err, "relay client configuration error: dns-timeout must be positive, got 0s")
+	})
+
 	t.Run("client read limit must be positive", func(t *testing.T) {
 		config := createConfig()
 		config.Rioni.Relay.Client.ReadLimit = 0

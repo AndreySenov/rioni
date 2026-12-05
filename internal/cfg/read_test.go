@@ -25,6 +25,7 @@ func TestReadEnv(t *testing.T) {
 		t.Setenv(cfg.EnvRioniRelayClientDNS, "1.1.1.1:53,8.8.8.8:53")
 		t.Setenv(cfg.EnvRioniRelayClientTimeout, "7s")
 		t.Setenv(cfg.EnvRioniRelayClientReadLimit, "2mb")
+		t.Setenv(cfg.EnvRioniRelayClientDNSTimeout, "1500ms")
 
 		t.Setenv(cfg.EnvRioniServerHTTPEnable, "false")
 		t.Setenv(cfg.EnvRioniServerHTTPAddress, "127.0.0.1:8443")
@@ -51,6 +52,7 @@ func TestReadEnv(t *testing.T) {
 		require.Equal(t, []string{"1.1.1.1:53", "8.8.8.8:53"}, relay.Client.DNS)
 		require.Equal(t, 7*time.Second, relay.Client.Timeout)
 		require.Equal(t, 2*cfg.MB, relay.Client.ReadLimit)
+		require.Equal(t, 1500*time.Millisecond, relay.Client.DNSTimeout)
 
 		http := config.Rioni.Server.HTTP
 		require.False(t, http.Enable)
@@ -83,9 +85,10 @@ func TestReadEnv(t *testing.T) {
 
 	t.Run("invalid values", func(t *testing.T) {
 		for name, value := range map[string]string{
-			cfg.EnvRioniRelayClientTimeout:   "5x",
-			cfg.EnvRioniRelayClientReadLimit: "64k",
-			cfg.EnvRioniServerHTTPEnable:     "ture",
+			cfg.EnvRioniRelayClientTimeout:    "5x",
+			cfg.EnvRioniRelayClientReadLimit:  "64k",
+			cfg.EnvRioniRelayClientDNSTimeout: "1y",
+			cfg.EnvRioniServerHTTPEnable:      "ture",
 		} {
 			t.Run(name, func(t *testing.T) {
 				t.Setenv(name, value)
@@ -104,6 +107,7 @@ func TestReadEnvToTarget(t *testing.T) {
 	t.Setenv(cfg.EnvRioniRelayUpstream, "https://upstream-env.example")
 	t.Setenv(cfg.EnvRioniRelayClientTimeout, "8s")
 	t.Setenv(cfg.EnvRioniRelayClientReadLimit, "3mb")
+	t.Setenv(cfg.EnvRioniRelayClientDNSTimeout, "2s")
 	t.Setenv(cfg.EnvRioniServerHTTPEnable, "false")
 	t.Setenv(cfg.EnvRioniServerHTTPAddress, "127.0.0.1:9443")
 	t.Setenv(cfg.EnvRioniServerHTTPReadHeaderTimeout, "7s")
@@ -125,6 +129,7 @@ func TestReadEnvToTarget(t *testing.T) {
 	require.Equal(t, []string{"https://upstream-env.example"}, relay.Upstream)
 	require.Equal(t, 8*time.Second, relay.Client.Timeout)
 	require.Equal(t, 3*cfg.MB, relay.Client.ReadLimit)
+	require.Equal(t, 2*time.Second, relay.Client.DNSTimeout)
 	require.Equal(t, []string{"8.8.8.8", "1.1.1.1"}, relay.Client.DNS, "not set in env, file value kept")
 
 	http := config.Rioni.Server.HTTP
@@ -159,6 +164,7 @@ rioni:
       read-limit: 2mb
       dns:
         - 9.9.9.9
+      dns-timeout: 3s
   server:
     http:
       enable: false
@@ -190,6 +196,7 @@ rioni:
 	require.Equal(t, 9*time.Second, relay.Client.Timeout)
 	require.Equal(t, 2*cfg.MB, relay.Client.ReadLimit)
 	require.Equal(t, []string{"9.9.9.9"}, relay.Client.DNS)
+	require.Equal(t, 3*time.Second, relay.Client.DNSTimeout)
 
 	http := config.Rioni.Server.HTTP
 	require.False(t, http.Enable)

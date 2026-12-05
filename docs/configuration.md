@@ -84,13 +84,19 @@ Rioni refuses to start if a value cannot be parsed or is out of range, and repor
     - Default: `1mb`
     - Examples: `64kb`, `1mb`, `1048576`
 
-- `rioni.relay.client.dns` - List of DNS server addresses used to resolve upstream hostnames.
+- `rioni.relay.client.dns` - List of DNS server addresses used to resolve upstream hostnames. Servers are tried one at a time in the listed order, so the first server has the highest priority.
     - Type: array of strings
     - Environment variable: `RIONI_RELAY_CLIENT_DNS`
-    - Default: `[]` (empty array, uses system DNS)
+    - Default: `[]` (empty array). At least one server is required.
     - Example values:
         - `"8.8.8.8"`
         - `"1.1.1.1"`
+
+- `rioni.relay.client.dns-timeout` - Timeout for connecting to one DNS server from `rioni.relay.client.dns`. If a server does not accept the connection in time, the next one is tried.
+    - Type: duration string
+    - Environment variable: `RIONI_RELAY_CLIENT_DNS_TIMEOUT`
+    - Default: `1s`
+    - Example: `1s`
 
 - `rioni.server` - Settings for the servers exposed by Rioni.
 

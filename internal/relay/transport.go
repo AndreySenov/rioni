@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
-	"sync"
+	"time"
 
 	"github.com/AndreySenov/rioni/internal/cfg"
 )
@@ -19,76 +19,8 @@ func NewTransport(config cfg.Client) *http.Transport {
 
 	resolver := &net.Resolver{
 		PreferGo: true,
-		Dial: func(ctx context.Context, network, address string) (net.Conn, error) {
-			if len(dnsServers) == 0 {
-				return nil, errors.New("no DNS servers configured")
-			}
-
-			type dialResult struct {
-				conn net.Conn
-				err  error
-			}
-
-			ctx, cancel := context.WithCancel(ctx)
-			defer cancel()
-
-			results := make(chan dialResult, len(dnsServers))
-
-			var wg sync.WaitGroup
-			wg.Add(len(dnsServers))
-
-			for _, s := range dnsServers {
-				dnsServer := s
-				go func() {
-					defer wg.Done()
-
-					d := net.Dialer{
-						Timeout: config.Timeout,
-					}
-
-					conn, err := d.DialContext(ctx, network, dnsServer)
-
-					select {
-					case results <- dialResult{conn: conn, err: err}:
-					case <-ctx.Done():
-						if conn != nil {
-							_ = conn.Close()
-						}
-					}
-				}()
-			}
-
-			go func() {
-				wg.Wait()
-				close(results)
-			}()
-
-			var (
-				firstConn net.Conn
-				lastErr   error
-			)
-
-			for result := range results {
-				if result.err == nil && firstConn == nil {
-					firstConn = result.conn
-					cancel()
-					continue
-				}
-
-				if result.conn != nil {
-					_ = result.conn.Close()
-				}
-
-				if result.err != nil {
-					lastErr = result.err
-				}
-			}
-
-			if firstConn != nil {
-				return firstConn, nil
-			}
-
-			return nil, fmt.Errorf("failed to dial any DNS server (tried %d): %w", len(dnsServers), lastErr)
+		Dial: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return dialDNSServer(ctx, dnsServers, config.DNSTimeout)
 		},
 	}
 
@@ -102,6 +34,29 @@ func NewTransport(config cfg.Client) *http.Transport {
 	transport.DialContext = dialer.DialContext
 
 	return transport
+}
+
+func dialDNSServer(ctx context.Context, dnsServers []string, timeout time.Duration) (net.Conn, error) {
+	if len(dnsServers) == 0 {
+		return nil, errors.New("no DNS servers configured")
+	}
+
+	dialer := net.Dialer{Timeout: timeout}
+
+	var errs []error
+	for _, dnsServer := range dnsServers {
+		conn, err := dialer.DialContext(ctx, "tcp", dnsServer)
+		if err == nil {
+			return conn, nil
+		}
+
+		errs = append(errs, err)
+		if ctx.Err() != nil {
+			break
+		}
+	}
+
+	return nil, fmt.Errorf("failed to dial DNS servers: %w", errors.Join(errs...))
 }
 
 func normalizeDNSServers(config cfg.Client) []string {

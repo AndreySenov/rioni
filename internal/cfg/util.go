@@ -9,6 +9,7 @@ const (
 	EnvRioniRelayClientTimeout           = "RIONI_RELAY_CLIENT_TIMEOUT"
 	EnvRioniRelayClientReadLimit         = "RIONI_RELAY_CLIENT_READ_LIMIT"
 	EnvRioniRelayClientDNS               = "RIONI_RELAY_CLIENT_DNS"
+	EnvRioniRelayClientDNSTimeout        = "RIONI_RELAY_CLIENT_DNS_TIMEOUT"
 	EnvRioniServerHTTPEnable             = "RIONI_SERVER_HTTP_ENABLE"
 	EnvRioniServerHTTPAddress            = "RIONI_SERVER_HTTP_ADDRESS"
 	EnvRioniServerHTTPReadHeaderTimeout  = "RIONI_SERVER_HTTP_READ_HEADER_TIMEOUT"

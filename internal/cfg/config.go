@@ -23,9 +23,10 @@ type Relay struct {
 }
 
 type Client struct {
-	Timeout   time.Duration `yaml:"timeout" env:"TIMEOUT"`
-	ReadLimit Size          `yaml:"read-limit" env:"READ_LIMIT"`
-	DNS       []string      `yaml:"dns" env:"DNS" envSeparator:","`
+	Timeout    time.Duration `yaml:"timeout" env:"TIMEOUT"`
+	ReadLimit  Size          `yaml:"read-limit" env:"READ_LIMIT"`
+	DNS        []string      `yaml:"dns" env:"DNS" envSeparator:","`
+	DNSTimeout time.Duration `yaml:"dns-timeout" env:"DNS_TIMEOUT"`
 }
 
 type Server struct {
@@ -66,8 +67,9 @@ func Default() Config {
 		Rioni: Rioni{
 			Relay: Relay{
 				Client: Client{
-					Timeout:   5 * time.Second,
-					ReadLimit: 1 * MB,
+					Timeout:    5 * time.Second,
+					ReadLimit:  1 * MB,
+					DNSTimeout: 1 * time.Second,
 				},
 			},
 			Server: Server{

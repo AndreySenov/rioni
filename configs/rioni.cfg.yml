@@ -9,8 +9,9 @@ rioni:
       #read-limit: 1mb # response reading limit
       dns:
         # DNS servers to resolve upstream domains
-        - "8.8.8.8" # Google Public DNS
-        - "1.1.1.1" # Cloudflare DNS
+        - "8.8.8.8" # Google Public DNS, primary
+        - "1.1.1.1" # Cloudflare DNS, fallback
+      #dns-timeout: 1s # timeout for connecting to one DNS server before trying the next one
   server:
     http:
       #enable: true # enable HTTP server

@@ -17,7 +17,10 @@ func Check(config Config) error {
 	if len(relayConfig.Client.DNS) == 0 {
 		return errors.New("relay client configuration error: at least one DNS server must be configured to resolve upstream domains")
 	}
-	if err := checkPositive("relay client", namedTimeout{"timeout", relayConfig.Client.Timeout}); err != nil {
+	if err := checkPositive("relay client",
+		namedTimeout{"timeout", relayConfig.Client.Timeout},
+		namedTimeout{"dns-timeout", relayConfig.Client.DNSTimeout},
+	); err != nil {
 		return err
 	}
 	if relayConfig.Client.ReadLimit <= 0 {
