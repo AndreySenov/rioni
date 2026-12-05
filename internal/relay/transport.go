@@ -9,15 +9,18 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/netip"
 	"time"
 
 	"github.com/AndreySenov/rioni/internal/cfg"
 )
 
 func NewTransport(config cfg.Client) *http.Transport {
-	dnsServers := normalizeDNSServers(config)
+	dnsServers := dnsServerAddresses(config)
 
 	resolver := &net.Resolver{
+		// Dial is used only by the Go resolver: without PreferGo the system
+		// resolver may be chosen, and the configured DNS servers are ignored.
 		PreferGo: true,
 		Dial: func(ctx context.Context, _, _ string) (net.Conn, error) {
 			return dialDNSServer(ctx, dnsServers, config.DNSTimeout)
@@ -59,21 +62,10 @@ func dialDNSServer(ctx context.Context, dnsServers []string, timeout time.Durati
 	return nil, fmt.Errorf("failed to dial DNS servers: %w", errors.Join(errs...))
 }
 
-func normalizeDNSServers(config cfg.Client) []string {
-	const defaultPort = "53"
-
-	dnsServers := make([]string, 0, len(config.DNS))
+func dnsServerAddresses(config cfg.Client) []string {
+	addresses := make([]string, 0, len(config.DNS))
 	for _, dnsServer := range config.DNS {
-		if dnsServer == "" {
-			continue
-		}
-
-		if _, _, err := net.SplitHostPort(dnsServer); err != nil {
-			dnsServer = net.JoinHostPort(dnsServer, defaultPort)
-		}
-
-		dnsServers = append(dnsServers, dnsServer)
+		addresses = append(addresses, netip.AddrPort(dnsServer).String())
 	}
-
-	return dnsServers
+	return addresses
 }

@@ -25,7 +25,7 @@ type Relay struct {
 type Client struct {
 	Timeout    time.Duration `yaml:"timeout" env:"TIMEOUT"`
 	ReadLimit  Size          `yaml:"read-limit" env:"READ_LIMIT"`
-	DNS        []string      `yaml:"dns" env:"DNS" envSeparator:","`
+	DNS        []DNSAddr     `yaml:"dns" env:"DNS" envSeparator:","`
 	DNSTimeout time.Duration `yaml:"dns-timeout" env:"DNS_TIMEOUT"`
 }
 

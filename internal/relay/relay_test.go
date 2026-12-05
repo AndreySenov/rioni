@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"testing"
 	"time"
 
@@ -205,7 +206,7 @@ func newUpstream(t *testing.T, handler http.HandlerFunc) *httptest.Server {
 
 func newConfig(upstreams ...*httptest.Server) cfg.Rioni {
 	config := cfg.Default().Rioni
-	config.Relay.Client.DNS = []string{"127.0.0.1"}
+	config.Relay.Client.DNS = []cfg.DNSAddr{cfg.DNSAddr(netip.MustParseAddrPort("127.0.0.1:53"))}
 	for _, upstream := range upstreams {
 		config.Relay.Upstream = append(config.Relay.Upstream, upstream.URL)
 	}

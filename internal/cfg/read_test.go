@@ -49,7 +49,7 @@ func TestReadEnv(t *testing.T) {
 
 		relay := config.Rioni.Relay
 		require.Equal(t, []string{"https://upstream-1.example", "https://upstream-2.example"}, relay.Upstream)
-		require.Equal(t, []string{"1.1.1.1:53", "8.8.8.8:53"}, relay.Client.DNS)
+		require.Equal(t, dnsAddrs(t, "1.1.1.1:53", "8.8.8.8:53"), relay.Client.DNS)
 		require.Equal(t, 7*time.Second, relay.Client.Timeout)
 		require.Equal(t, 2*cfg.MB, relay.Client.ReadLimit)
 		require.Equal(t, 1500*time.Millisecond, relay.Client.DNSTimeout)
@@ -88,6 +88,7 @@ func TestReadEnv(t *testing.T) {
 			cfg.EnvRioniRelayClientTimeout:    "5x",
 			cfg.EnvRioniRelayClientReadLimit:  "64k",
 			cfg.EnvRioniRelayClientDNSTimeout: "1y",
+			cfg.EnvRioniRelayClientDNS:        "dns.google",
 			cfg.EnvRioniServerHTTPEnable:      "ture",
 		} {
 			t.Run(name, func(t *testing.T) {
@@ -130,7 +131,7 @@ func TestReadEnvToTarget(t *testing.T) {
 	require.Equal(t, 8*time.Second, relay.Client.Timeout)
 	require.Equal(t, 3*cfg.MB, relay.Client.ReadLimit)
 	require.Equal(t, 2*time.Second, relay.Client.DNSTimeout)
-	require.Equal(t, []string{"8.8.8.8", "1.1.1.1"}, relay.Client.DNS, "not set in env, file value kept")
+	require.Equal(t, dnsAddrs(t, "8.8.8.8", "1.1.1.1"), relay.Client.DNS, "not set in env, file value kept")
 
 	http := config.Rioni.Server.HTTP
 	require.False(t, http.Enable)
@@ -195,7 +196,7 @@ rioni:
 	require.Equal(t, []string{"https://upstream-file.example"}, relay.Upstream)
 	require.Equal(t, 9*time.Second, relay.Client.Timeout)
 	require.Equal(t, 2*cfg.MB, relay.Client.ReadLimit)
-	require.Equal(t, []string{"9.9.9.9"}, relay.Client.DNS)
+	require.Equal(t, dnsAddrs(t, "9.9.9.9"), relay.Client.DNS)
 	require.Equal(t, 3*time.Second, relay.Client.DNSTimeout)
 
 	http := config.Rioni.Server.HTTP
@@ -249,7 +250,7 @@ func TestReadFile(t *testing.T) {
 
 		expected := cfg.Default()
 		expected.Rioni.Relay.Upstream = []string{"https://dns.google/dns-query", "https://cloudflare-dns.com/dns-query"}
-		expected.Rioni.Relay.Client.DNS = []string{"8.8.8.8", "1.1.1.1"}
+		expected.Rioni.Relay.Client.DNS = dnsAddrs(t, "8.8.8.8", "1.1.1.1")
 		expected.Rioni.Server.HTTP.TLS.CertFile = "tls/rioni.crt"
 		expected.Rioni.Server.HTTP.TLS.KeyFile = "tls/rioni.key"
 		require.Equal(t, expected, config)
@@ -260,6 +261,7 @@ func TestReadFile(t *testing.T) {
 			"duration": "rioni: {relay: {client: {timeout: 5x}}}",
 			"size":     "rioni: {server: {http: {read-limit: 64k}}}",
 			"bool":     "rioni: {server: {dns: {enable: ture}}}",
+			"dns":      "rioni: {relay: {client: {dns: [dns.google]}}}",
 		} {
 			t.Run(name, func(t *testing.T) {
 				_, err := cfg.ReadFile(writeConfigFile(t, content))

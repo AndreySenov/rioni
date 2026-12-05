@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"net/url"
 	"sync/atomic"
 	"testing"
@@ -58,7 +59,9 @@ func requireUpstreamReachable(t *testing.T, dnsServers ...string) {
 
 func newClient(dnsServers ...string) *http.Client {
 	config := cfg.Default().Rioni.Relay.Client
-	config.DNS = dnsServers
+	for _, dnsServer := range dnsServers {
+		config.DNS = append(config.DNS, cfg.DNSAddr(netip.MustParseAddrPort(dnsServer)))
+	}
 
 	return &http.Client{
 		Transport: relay.NewTransport(config),

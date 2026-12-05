@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"testing"
 
 	"github.com/AndreySenov/rioni/internal/cfg"
@@ -27,7 +28,7 @@ func newTestRelay(t *testing.T, upstream http.HandlerFunc) *relay.Relay {
 
 	config := cfg.Default().Rioni
 	config.Relay.Upstream = []string{srv.URL}
-	config.Relay.Client.DNS = []string{"127.0.0.1"}
+	config.Relay.Client.DNS = []cfg.DNSAddr{cfg.DNSAddr(netip.MustParseAddrPort("127.0.0.1:53"))}
 
 	return relay.NewRelay(config)
 }

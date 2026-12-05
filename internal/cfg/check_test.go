@@ -4,6 +4,7 @@
 package cfg_test
 
 import (
+	"net/netip"
 	"testing"
 	"time"
 
@@ -165,7 +166,7 @@ func TestCheck(t *testing.T) {
 func createConfig() cfg.Config {
 	config := cfg.Default()
 	config.Rioni.Relay.Upstream = []string{"https://dns.google/dns-query"}
-	config.Rioni.Relay.Client.DNS = []string{"8.8.8.8:53"}
+	config.Rioni.Relay.Client.DNS = []cfg.DNSAddr{cfg.DNSAddr(netip.MustParseAddrPort("8.8.8.8:53"))}
 	config.Rioni.Server.HTTP.TLS.CertFile = "/tmp/cert.pem"
 	config.Rioni.Server.HTTP.TLS.KeyFile = "/tmp/key.pem"
 	return config
