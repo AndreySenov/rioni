@@ -36,7 +36,7 @@ func NewDNSServer(baseLogger *slog.Logger, config cfg.DNS, relay *relay.Relay) *
 		Addr:         config.Address,
 		ReadTimeout:  config.ReadTimeout,
 		WriteTimeout: config.WriteTimeout,
-		Handler:      dns.HandlerFunc(srv.handle),
+		Handler:      srv,
 	}
 
 	srv.tcp = &dns.Server{
@@ -44,7 +44,7 @@ func NewDNSServer(baseLogger *slog.Logger, config cfg.DNS, relay *relay.Relay) *
 		Addr:         config.Address,
 		ReadTimeout:  config.ReadTimeout,
 		WriteTimeout: config.WriteTimeout,
-		Handler:      dns.HandlerFunc(srv.handle),
+		Handler:      srv,
 	}
 
 	return srv
@@ -88,7 +88,7 @@ func serveDNS(ctx context.Context, srv *dns.Server) error {
 	return <-serveErr
 }
 
-func (s *DNSServer) handle(w dns.ResponseWriter, r *dns.Msg) {
+func (s *DNSServer) ServeDNS(w dns.ResponseWriter, r *dns.Msg) {
 	response, err := s.relay.Exchange(context.Background(), r)
 	if err != nil {
 		logx.ErrorForDNSRequest(s.logger, w, "failed to query upstream",

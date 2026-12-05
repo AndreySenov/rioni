@@ -26,6 +26,7 @@ type DOHServer struct {
 	certFile  string
 	keyFile   string
 	relay     *relay.Relay
+	mux       *http.ServeMux
 	http      *http.Server
 }
 
@@ -41,15 +42,15 @@ func NewDOHServer(baseLogger *slog.Logger, config cfg.HTTP, relay *relay.Relay) 
 		certFile:  config.TLS.CertFile,
 		keyFile:   config.TLS.KeyFile,
 		relay:     relay,
+		mux:       http.NewServeMux(),
 	}
 
-	mux := http.NewServeMux()
-	mux.HandleFunc(http.MethodGet+" "+dohURI, srv.handleGet)
-	mux.HandleFunc(http.MethodPost+" "+dohURI, srv.handlePost)
+	srv.mux.HandleFunc(http.MethodGet+" "+dohURI, srv.handleGet)
+	srv.mux.HandleFunc(http.MethodPost+" "+dohURI, srv.handlePost)
 
 	srv.http = &http.Server{
 		Addr:    config.Address,
-		Handler: mux,
+		Handler: srv,
 		TLSConfig: &tls.Config{
 			MinVersion: tls.VersionTLS13,
 		},
@@ -91,6 +92,10 @@ func (s *DOHServer) Run(ctx context.Context) error {
 	}
 
 	return nil
+}
+
+func (s *DOHServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	s.mux.ServeHTTP(w, r)
 }
 
 func (s *DOHServer) handlePost(w http.ResponseWriter, r *http.Request) {
