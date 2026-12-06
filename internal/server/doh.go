@@ -68,6 +68,9 @@ func (s *DOHServer) Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	defer func() {
+		_ = listener.Close()
+	}()
 
 	serveErr := make(chan error, 1)
 	go func() {
@@ -128,6 +131,7 @@ func (s *DOHServer) handlePost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	//noinspection GoResourceLeak
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, s.readLimit))
 	if err != nil {
 		var maxBytesErr *http.MaxBytesError

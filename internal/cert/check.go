@@ -28,12 +28,12 @@ func Check(logger *slog.Logger, tls cfg.TLS) error {
 	}
 
 	switch {
-	case !certMissing && !keyMissing:
-		return checkExpiry(logger, tls)
 	case certMissing && !keyMissing:
 		return fmt.Errorf("cert file %q does not exist but key file %q exists; fix paths or delete the key file to allow generation", tls.CertFile, tls.KeyFile)
 	case !certMissing && keyMissing:
 		return fmt.Errorf("key file %q does not exist but cert file %q exists; fix paths or delete the cert file to allow generation", tls.KeyFile, tls.CertFile)
+	case !certMissing:
+		return checkExpiry(logger, tls)
 	case !tls.BuildSelfSigned:
 		return fmt.Errorf("cert file %q and key file %q do not exist and self-signed generation is disabled", tls.CertFile, tls.KeyFile)
 	}

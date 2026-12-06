@@ -84,6 +84,7 @@ func writeFile(path string, mode os.FileMode, data *pem.Block) error {
 	tmpName := tmp.Name()
 
 	defer func() {
+		_ = tmp.Close()
 		_ = os.Remove(tmpName)
 	}()
 
