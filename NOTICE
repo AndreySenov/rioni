@@ -24,7 +24,7 @@ Copyright (c) 2017 envsubst contributors
 SPDX-License-Identifier: MIT
 
 github.com/caarlos0/env
-Copyright (c) 2015-2024 Carlos Alexandro Becker
+Copyright (c) 2015-2026 Carlos Alexandro Becker
 SPDX-License-Identifier: MIT
 
 github.com/miekg/dns
@@ -33,11 +33,9 @@ Extensions copyright (c) 2011, Miek Gieben
 All rights reserved
 SPDX-License-Identifier: BSD-3-Clause
 
-golang.org/x/mod
 golang.org/x/net
 golang.org/x/sync
 golang.org/x/sys
-golang.org/x/tools
 Copyright 2009 The Go Authors
 SPDX-License-Identifier: BSD-3-Clause
 
