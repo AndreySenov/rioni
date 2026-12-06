@@ -1,5 +1,5 @@
 @echo off
-REM Copyright (c) 2026 Andrey Senov
+REM Copyright (c) The Rioni Authors
 REM SPDX-License-Identifier: Apache-2.0
 
 REM Rioni DNS Proxy Server - Launch Script

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# Copyright (c) 2026 Andrey Senov
+# Copyright (c) The Rioni Authors
 # SPDX-License-Identifier: Apache-2.0
 
 HTTP_PORT="8443"
