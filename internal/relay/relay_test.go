@@ -48,6 +48,29 @@ func TestExchange(t *testing.T) {
 		require.Less(t, time.Since(start), 500*time.Millisecond)
 	})
 
+	t.Run("server failure does not win over a slower answer", func(t *testing.T) {
+		failing := newUpstream(t, dohHandler(rcodeReply(dns.RcodeServerFailure)))
+		slow := newUpstream(t, func(w http.ResponseWriter, r *http.Request) {
+			time.Sleep(100 * time.Millisecond)
+			answer(w, r)
+		})
+		r := newRelay(t, failing, slow)
+
+		response, err := r.Exchange(context.Background(), newQuery())
+		require.NoError(t, err)
+		require.Equal(t, dns.RcodeSuccess, response.Rcode)
+		require.Len(t, response.Answer, 1)
+	})
+
+	t.Run("name error is an answer", func(t *testing.T) {
+		upstream := newUpstream(t, dohHandler(rcodeReply(dns.RcodeNameError)))
+		r := newRelay(t, upstream)
+
+		response, err := r.Exchange(context.Background(), newQuery())
+		require.NoError(t, err)
+		require.Equal(t, dns.RcodeNameError, response.Rcode)
+	})
+
 	t.Run("all upstreams fail", func(t *testing.T) {
 		first := newUpstream(t, func(w http.ResponseWriter, _ *http.Request) {
 			http.Error(w, "boom", http.StatusInternalServerError)
@@ -125,6 +148,16 @@ func TestExchangeInvalidUpstreamResponse(t *testing.T) {
 				return response
 			}),
 			err: "upstream answer id mismatch",
+		},
+		{
+			name:    "server failure",
+			handler: dohHandler(rcodeReply(dns.RcodeServerFailure)),
+			err:     "upstream answered SERVFAIL",
+		},
+		{
+			name:    "refused",
+			handler: dohHandler(rcodeReply(dns.RcodeRefused)),
+			err:     "upstream answered REFUSED",
 		},
 		{
 			name: "unexpected content type",
@@ -232,6 +265,12 @@ func reply(query *dns.Msg) *dns.Msg {
 }
 
 var answer = dohHandler(reply)
+
+func rcodeReply(rcode int) func(query *dns.Msg) *dns.Msg {
+	return func(query *dns.Msg) *dns.Msg {
+		return new(dns.Msg).SetRcode(query, rcode)
+	}
+}
 
 func hang(_ http.ResponseWriter, r *http.Request) {
 	_, _ = io.Copy(io.Discard, r.Body)

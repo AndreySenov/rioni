@@ -90,6 +90,9 @@ func (r *Relay) exchangeWith(ctx context.Context, endpoint string, dnsMessage []
 	if response.Id != id {
 		return nil, errors.New("upstream answer id mismatch")
 	}
+	if response.Rcode == dns.RcodeServerFailure || response.Rcode == dns.RcodeRefused {
+		return nil, fmt.Errorf("upstream answered %s", dns.RcodeToString[response.Rcode])
+	}
 
 	return response, nil
 }
